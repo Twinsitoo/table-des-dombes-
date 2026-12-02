@@ -1,26 +1,294 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------
+   La Table des Dombes — design system « verre »
+   Sombre par défaut (anthracite → bleu-vert), clair = verre givré.
+   ------------------------------------------------------------------ */
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-playfair);
+  --font-heading: var(--font-playfair);
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Couleurs métier */
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-salle: var(--salle);
+  --color-cuisine: var(--cuisine);
+  --color-emporter: var(--emporter);
+  --color-cave: var(--cave);
+  --color-ok: var(--ok);
+  --color-alert: var(--alert);
+  --color-warn: var(--warn);
+  --color-glass: var(--glass);
+  --color-glass-strong: var(--glass-strong);
+  --color-glass-border: var(--glass-border);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Clair — verre givré */
+:root {
+  --brand: #0d9488;
+  --brand-2: #0891b2;
+  --salle: #0d9488;
+  --cuisine: #d97706;
+  --emporter: #7c3aed;
+  --cave: #be123c;
+  --ok: #059669;
+  --alert: #e11d48;
+  --warn: #d97706;
+
+  --bg-from: #eef4f6;
+  --bg-to: #d7ecef;
+  --blob-1: rgba(45, 212, 191, 0.35);
+  --blob-2: rgba(245, 158, 11, 0.22);
+  --blob-3: rgba(103, 232, 249, 0.3);
+
+  --glass: rgba(255, 255, 255, 0.55);
+  --glass-strong: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.7);
+  --glass-highlight: rgba(255, 255, 255, 0.6);
+  --glass-shadow: 0 8px 32px rgba(15, 40, 50, 0.1);
+
+  --background: #e8f1f3;
+  --foreground: #14232a;
+  --card: rgba(255, 255, 255, 0.6);
+  --card-foreground: #14232a;
+  --popover: rgba(250, 253, 253, 0.92);
+  --popover-foreground: #14232a;
+  --primary: #0d9488;
+  --primary-foreground: #ffffff;
+  --secondary: rgba(15, 40, 50, 0.06);
+  --secondary-foreground: #14232a;
+  --muted: rgba(15, 40, 50, 0.06);
+  --muted-foreground: #52666e;
+  --accent: rgba(13, 148, 136, 0.1);
+  --accent-foreground: #0f3d3a;
+  --destructive: #e11d48;
+  --border: rgba(15, 40, 50, 0.1);
+  --input: rgba(15, 40, 50, 0.14);
+  --ring: #14b8a6;
+  --chart-1: #0d9488;
+  --chart-2: #7c3aed;
+  --chart-3: #d97706;
+  --chart-4: #be123c;
+  --chart-5: #0891b2;
+  --radius: 0.75rem;
+  --sidebar: rgba(255, 255, 255, 0.5);
+  --sidebar-foreground: #14232a;
+  --sidebar-primary: #0d9488;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: rgba(13, 148, 136, 0.1);
+  --sidebar-accent-foreground: #0f3d3a;
+  --sidebar-border: rgba(15, 40, 50, 0.08);
+  --sidebar-ring: #14b8a6;
+}
+
+/* Sombre — identité du restaurant : anthracite et turquoise */
+.dark {
+  --brand: #5eead4;
+  --brand-2: #67e8f9;
+  --salle: #5eead4;
+  --cuisine: #f59e0b;
+  --emporter: #a78bfa;
+  --cave: #be123c;
+  --ok: #10b981;
+  --alert: #f43f5e;
+  --warn: #f59e0b;
+
+  --bg-from: #1c1c1e;
+  --bg-to: #0b2a33;
+  --blob-1: rgba(94, 234, 212, 0.18);
+  --blob-2: rgba(245, 158, 11, 0.12);
+  --blob-3: rgba(103, 232, 249, 0.12);
+
+  --glass: rgba(255, 255, 255, 0.05);
+  --glass-strong: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-highlight: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+
+  --background: #141618;
+  --foreground: #eef6f7;
+  --card: rgba(255, 255, 255, 0.05);
+  --card-foreground: #eef6f7;
+  --popover: rgba(24, 32, 36, 0.92);
+  --popover-foreground: #eef6f7;
+  --primary: #5eead4;
+  --primary-foreground: #06201d;
+  --secondary: rgba(255, 255, 255, 0.07);
+  --secondary-foreground: #eef6f7;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: #95a8ae;
+  --accent: rgba(94, 234, 212, 0.1);
+  --accent-foreground: #ccfbf1;
+  --destructive: #f43f5e;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: #5eead4;
+  --chart-1: #5eead4;
+  --chart-2: #a78bfa;
+  --chart-3: #f59e0b;
+  --chart-4: #be123c;
+  --chart-5: #67e8f9;
+  --sidebar: rgba(255, 255, 255, 0.04);
+  --sidebar-foreground: #eef6f7;
+  --sidebar-primary: #5eead4;
+  --sidebar-primary-foreground: #06201d;
+  --sidebar-accent: rgba(94, 234, 212, 0.1);
+  --sidebar-accent-foreground: #ccfbf1;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #5eead4;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply text-foreground;
+    background: linear-gradient(135deg, var(--bg-from) 0%, var(--bg-to) 100%);
+    background-attachment: fixed;
+    min-height: 100dvh;
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1,
+  h2,
+  h3 {
+    @apply tracking-tight;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Carte en verre : fond translucide, flou, bordure fine et reflet en haut */
+  .glass {
+    position: relative;
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    isolation: isolate;
+  }
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(180deg, var(--glass-highlight) 0%, transparent 38%);
+    pointer-events: none;
+    z-index: -1;
+  }
+  .glass-strong {
+    background: var(--glass-strong);
+  }
+  .text-gradient-brand {
+    background: linear-gradient(90deg, var(--brand), var(--brand-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Surcouche verre des popovers shadcn */
+  [data-slot="dropdown-menu-content"],
+  [data-slot="popover-content"],
+  [data-slot="select-content"],
+  [data-slot="dialog-content"],
+  [data-slot="sheet-content"] {
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+  }
+}
+
+/* Blobs lumineux d'arrière-plan */
+@keyframes blob-drift-1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(8vw, 6vh) scale(1.1); }
+  66% { transform: translate(-4vw, 10vh) scale(0.95); }
+}
+@keyframes blob-drift-2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-10vw, -8vh) scale(1.15); }
+}
+@keyframes blob-drift-3 {
+  0%, 100% { transform: translate(0, 0) scale(1.05); }
+  40% { transform: translate(6vw, -10vh) scale(0.9); }
+  80% { transform: translate(-6vw, 4vh) scale(1.1); }
+}
+@keyframes late-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.45); }
+  50% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+}
+.animate-late {
+  animation: late-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blob {
+    animation: none !important;
+  }
+}
+
+@media print {
+  body {
+    background: white !important;
+  }
+  .glass {
+    backdrop-filter: none;
+    box-shadow: none;
+    background: white;
+  }
 }
