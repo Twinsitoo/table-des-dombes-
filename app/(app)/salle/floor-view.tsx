@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
-  AlertTriangle, Armchair, Check, Copy, Minus, Pencil, Plus, Receipt, RotateCw, Sparkles, Trash2, Users, UtensilsCrossed, X,
+  AlertTriangle, Armchair, Check, ChefHat, Copy, Minus, Pencil, Plus, Receipt, RotateCw, Sparkles, Trash2, Users, UtensilsCrossed, X,
 } from "lucide-react";
 import { GlassCard, KpiCard } from "@/components/glass";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,7 @@ export interface TableSummary {
     openedAt: string;
     pending: number;
     sent: number;
+    ready: boolean;
     allergies: AllergenCode[];
     serverName: string | null;
   } | null;
@@ -205,6 +206,7 @@ function TableTile({ room, summary, now, onClick }: { room: Room; summary: Table
           <span className="flex items-center gap-1 text-[11px] leading-none text-muted-foreground"><Users className="size-3" />{order.covers}</span>
           <span className={cn("text-[11px] leading-none tabular", long ? "font-semibold text-alert" : "text-muted-foreground")}>{fmtMin(since)}</span>
           {order.pending > 0 && <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-cuisine text-[10px] font-bold text-black" title="Lignes non envoyées en cuisine">{order.pending}</span>}
+          {order.ready && <span className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full bg-ok text-black" title="Plats prêts au passe"><ChefHat className="size-3" /></span>}
           {order.allergies.length > 0 && <AlertTriangle className="absolute -top-1.5 -left-1.5 size-4 rounded-full bg-background text-alert" aria-label="Allergies signalées" />}
         </>
       ) : (

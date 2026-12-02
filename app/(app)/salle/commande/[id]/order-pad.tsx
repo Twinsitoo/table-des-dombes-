@@ -254,10 +254,11 @@ export function OrderPad({ order, table, catalogue, freeTables }: {
             const lines = live.filter((i) => coursesOf(i).includes(c));
             const waiting = lines.some((i) => courseStatusOf(i, c) === "en_attente");
             const sent = lines.some((i) => courseStatusOf(i, c) === "envoye");
+            const ready = lines.some((i) => i.courseReady?.[c]);
             return (
               <section key={c}>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{COURSE_LABELS[c]}s</p>
+                  <p className="flex items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">{COURSE_LABELS[c]}s{!closed && ready && <span className="animate-pulse rounded-md bg-ok/15 px-1.5 py-0.5 text-[10px] font-semibold text-ok normal-case">Prêt au passe</span>}</p>
                   {!closed && waiting && (
                     <Button size="xs" variant={c === firstPending ? "default" : "outline"} disabled={pending} onClick={() => call(() => fireAction(order.id, c), (n) => `${COURSE_LABELS[c]}s envoyé${(n ?? 0) > 1 ? "s" : ""} en cuisine`)}>
                       {c === firstPending ? <Send /> : <BellRing />} {c === firstPending ? "Envoyer" : "Réclamer"}
@@ -408,7 +409,7 @@ function TicketLine({ item, course, closed, canManage, allergensOf, onVoid, onOf
   const first = !isMenu || item.choices.find((c) => c.course === course)?.position === Math.min(...item.choices.map((c) => c.position));
   const fireState = courseStatusOf(item, course);
   const flagged = isMenu ? item.allergensFlagged.filter((a) => choices.some((c) => allergensOf(c.menuItemId).includes(a))) : item.allergensFlagged;
-  const fire = FIRE_BADGE[fireState];
+  const fire = fireState === "envoye" && item.courseReady?.[course] ? { label: "prêt au passe", cls: "font-semibold text-ok" } : FIRE_BADGE[fireState];
   return (
     <li className={cn("flex items-start gap-2 px-3 py-2 text-sm", item.offered && "opacity-70")}>
       <span className="w-6 shrink-0 font-semibold tabular">{item.quantity}×</span>

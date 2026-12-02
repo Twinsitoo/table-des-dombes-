@@ -27,6 +27,7 @@ export default async function SallePage() {
             openedAt: o.openedAt,
             pending: live.filter((i) => i.fireStatus === "en_attente").length,
             sent: live.filter((i) => i.fireStatus === "envoye").length,
+            ready: live.some((i) => Object.values(i.courseReady ?? {}).some(Boolean)),
             allergies: o.allergies,
             serverName: o.serverName,
           }

@@ -49,10 +49,13 @@ export async function getFloor(): Promise<FloorData> {
     db.from("orders").select(ORDER_SELECT).in("status", ACTIVE).eq("mode", "sur_place"),
   ]);
   for (const r of [rooms, tables, orders]) if (r.error) throw new Error(r.error.message);
+  const ids = (orders.data as any[]).map((o) => o.id);
+  const tk = ids.length ? await db.from("kitchen_tickets").select("order_item_id, course, status").in("order_id", ids) : { data: [] };
+  const ticketRefs = ((tk.data ?? []) as any[]).map((k) => ({ orderItemId: k.order_item_id, course: k.course, status: k.status }));
   return {
     rooms: (rooms.data as any[]).map(mapRoom),
     tables: (tables.data as any[]).map(mapTable),
-    orders: (orders.data as any[]).map(mapOrder),
+    orders: (orders.data as any[]).map((o) => withCourseStatus(mapOrder(o), ticketRefs)),
   };
 }
 
@@ -394,6 +397,106 @@ export async function saveLayout(roomId: string, tables: LayoutTable[], restaura
     const res = t.id ? await db.from("tables").update(row).eq("id", t.id) : await db.from("tables").insert(row);
     if (res.error) throw new Error(res.error.message);
   }
+}
+
+// ================================================================== Cuisine (KDS)
+export interface UpcomingDish {
+  orderId: string;
+  orderNumber: number;
+  tableLabel: string | null;
+  covers: number | null;
+  course: Course;
+  label: string;
+  quantity: number;
+  cooking?: string;
+  allergens: AllergenCode[];
+}
+
+export interface KitchenBoard {
+  /** Bons du jour : en cours (reçu, en préparation, prêt) et servis depuis moins de 30 min (rappel). */
+  tickets: KitchenTicket[];
+  /** Plats saisis mais pas encore envoyés : la cuisine anticipe (« à suivre »). */
+  upcoming: UpcomingDish[];
+}
+
+export async function getKitchenBoard(): Promise<KitchenBoard> {
+  const [tickets, floor, carte] = await Promise.all([getKitchenTickets(), getFloor(), getCarte()]);
+  const since = Date.now() - 12 * 3600_000;
+  const recent = Date.now() - 30 * 60_000;
+  const live = tickets.filter((k) => {
+    const fired = new Date(k.firedAt).getTime();
+    if (fired < since || k.status === "annule") return false;
+    if (k.status === "servi" || k.status === "remis") return new Date(k.servedAt ?? k.firedAt).getTime() > recent;
+    return true;
+  });
+  const label = (id: string | null) => floor.tables.find((t) => t.id === id)?.label ?? null;
+  const allergensOf = (id: string) => carte.items.find((i) => i.id === id)?.allergens ?? [];
+  const upcoming: UpcomingDish[] = [];
+  for (const o of floor.orders) {
+    for (const i of o.items) {
+      if (i.voidedAt) continue;
+      const base = { orderId: o.id, orderNumber: o.number, tableLabel: label(o.tableId), covers: o.covers, quantity: i.quantity };
+      if (i.menuItemId) {
+        if ((i.courseStatus?.[i.course] ?? i.fireStatus) === "en_attente") {
+          upcoming.push({ ...base, course: i.course, label: i.label, cooking: i.cooking, allergens: i.allergensFlagged });
+        }
+      } else {
+        for (const c of i.choices) {
+          if ((i.courseStatus?.[c.course] ?? i.fireStatus) !== "en_attente") continue;
+          upcoming.push({ ...base, course: c.course, label: c.label, cooking: c.cooking, allergens: i.allergensFlagged.filter((a) => allergensOf(c.menuItemId).includes(a)) });
+        }
+      }
+    }
+  }
+  return { tickets: live, upcoming };
+}
+
+export type TicketStep = "recu" | "en_preparation" | "pret" | "servi";
+
+/** Change l'état de bons cuisine (lancer, prêt, envoyé, rappel). « servi » met à jour la commande. */
+export async function setTicketsStatus(ids: string[], status: TicketStep) {
+  if (!ids.length) return;
+  const now = nowIso();
+  if (!isSupabaseConfigured()) {
+    const s = await demo();
+    const touched = new Set<string>();
+    for (const k of s.tickets) {
+      if (!ids.includes(k.id) || k.status === "annule") continue;
+      k.status = status;
+      if (status === "recu") Object.assign(k, { startedAt: null, readyAt: null, servedAt: null });
+      if (status === "en_preparation") Object.assign(k, { startedAt: k.startedAt ?? now, readyAt: null, servedAt: null });
+      if (status === "pret") Object.assign(k, { startedAt: k.startedAt ?? now, readyAt: now, servedAt: null });
+      if (status === "servi") Object.assign(k, { servedAt: now });
+      touched.add(k.orderId);
+    }
+    for (const id of touched) {
+      const o = s.orders.find((x) => x.id === id);
+      if (!o) continue;
+      for (const i of o.items) {
+        const ks = s.tickets.filter((k) => k.orderItemId === i.id && k.status !== "annule");
+        const allServed = ks.length > 0 && coursesOf(i).every((c) => ks.some((k) => k.course === c)) && ks.every((k) => k.status === "servi" || k.status === "remis");
+        if (allServed && i.fireStatus === "envoye") i.fireStatus = "servi";
+        if (!allServed && i.fireStatus === "servi") i.fireStatus = "envoye"; // rappel d'un bon servi
+      }
+      if (o.status !== "addition" && o.status !== "cloturee") syncTable(s, o);
+    }
+    return;
+  }
+  const db = await sb();
+  const patch: Record<string, unknown> = { status };
+  if (status === "recu") Object.assign(patch, { started_at: null, ready_at: null, served_at: null });
+  if (status === "en_preparation") Object.assign(patch, { ready_at: null, served_at: null });
+  if (status === "pret") patch.served_at = null;
+  const { data, error } = await db.from("kitchen_tickets").update(patch).in("id", ids).neq("status", "annule").select("order_id, order_item_id");
+  if (error) throw new Error(error.message);
+  const items = [...new Set(((data ?? []) as any[]).map((r) => r.order_item_id))];
+  const orders = [...new Set(((data ?? []) as any[]).map((r) => r.order_id))];
+  for (const itemId of items) {
+    const ks = await db.from("kitchen_tickets").select("status").eq("order_item_id", itemId).neq("status", "annule");
+    const allServed = ((ks.data ?? []) as any[]).every((k) => k.status === "servi" || k.status === "remis");
+    await db.from("order_items").update({ fire_status: allServed ? "servi" : "envoye" }).eq("id", itemId).neq("fire_status", "en_attente");
+  }
+  for (const id of orders) await refreshOrderDb(db, id);
 }
 
 // ================================================================== Mode démo

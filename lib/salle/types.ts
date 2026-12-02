@@ -87,6 +87,8 @@ export interface OrderItem {
   choices: OrderItemChoice[];
   /** État par service (entrée, plat…) déduit des bons cuisine — utile pour les menus envoyés en plusieurs fois. */
   courseStatus?: Partial<Record<Course, FireStatus>>;
+  /** Services dont tous les plats sont prêts au passe (à servir). */
+  courseReady?: Partial<Record<Course, boolean>>;
 }
 
 export interface Order {

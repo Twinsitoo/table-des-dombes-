@@ -472,7 +472,12 @@ export function withCourseStatus(order: Order, tickets: Pick<KitchenTicket, "ord
         const ks = tickets.filter((k) => k.orderItemId === i.id && k.course === c && k.status !== "annule");
         status[c] = i.fireStatus === "servi" ? "servi" : !ks.length ? (i.fireStatus === "envoye" ? "envoye" : "en_attente") : ks.every((k) => k.status === "servi" || k.status === "remis") ? "servi" : "envoye";
       }
-      return { ...i, courseStatus: status };
+      const ready: Partial<Record<Course, boolean>> = {};
+      for (const c of coursesOf(i)) {
+        const ks = tickets.filter((k) => k.orderItemId === i.id && k.course === c && k.status !== "annule" && k.status !== "servi" && k.status !== "remis");
+        ready[c] = ks.length > 0 && ks.every((k) => k.status === "pret");
+      }
+      return { ...i, courseStatus: status, courseReady: ready };
     }),
   };
 }
