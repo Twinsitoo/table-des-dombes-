@@ -147,11 +147,16 @@ $$;
 -- Fiche de rentabilité : une ligne par article × taille (prix, coût, food cost, marge, prix conseillé)
 create or replace view v_menu_item_costing with (security_invoker = true) as
 with sizes as (
-  select i.id as menu_item_id, s.id as size_id, coalesce(s.code, 'unique') as size_code,
-         coalesce(s.label, '') as size_label, coalesce(s.position, 0) as size_position
+  -- Taille unique (size_id null) sauf si l'article existe en petite / grande, puis chaque taille déclarée (dont enfant)
+  select i.id as menu_item_id, null::uuid as size_id, 'unique'::text as size_code, ''::text as size_label, 0 as size_position
   from menu_items i
-  left join menu_item_sizes s on s.menu_item_id = i.id
   where i.archived_at is null and i.kind <> 'vente_poids'
+    and not exists (select 1 from menu_item_sizes s where s.menu_item_id = i.id and s.code in ('petite', 'grande'))
+  union all
+  select s.menu_item_id, s.id, s.code, s.label, s.position
+  from menu_item_sizes s
+  join menu_items i on i.id = s.menu_item_id
+  where i.archived_at is null and i.kind <> 'vente_poids' and s.code <> 'unique'
 )
 select
   i.restaurant_id,
@@ -259,12 +264,17 @@ begin
 
   -- Carte (hors suggestions)
   return query
-  select i.id, i.category_id, i.kind, i.name, s.id, coalesce(s.code, 'unique'), s.label,
+  select i.id, i.category_id, i.kind, i.name, s.id, s.code, s.label,
          current_price(i.id, s.id, p_mode, v_date), 'carte'::text, null::uuid, c.course,
-         coalesce(c.position, 0) * 1000 + i.position
+         coalesce(c.position, 0) * 1000 + i.position * 10 + s.position
   from menu_items i
   left join menu_categories c on c.id = i.category_id
-  left join menu_item_sizes s on s.menu_item_id = i.id
+  -- taille unique (prix sans taille) + tailles déclarées ; seules celles qui ont un prix sont gardées
+  cross join lateral (
+    select null::uuid as id, 'unique'::text as code, null::text as label, 0 as position
+    union all
+    select ms.id, ms.code, ms.label, ms.position from menu_item_sizes ms where ms.menu_item_id = i.id
+  ) s
   where i.restaurant_id = p_restaurant
     and i.active and i.archived_at is null and not i.is_86
     and i.kind <> 'suggestion'

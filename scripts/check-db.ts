@@ -63,8 +63,8 @@ async function main() {
       const [title, ...rest] = block.split("\n");
       const sql = rest.join("\n");
       try {
-        const res = await db.query(sql);
-        const rows = res.rows as Record<string, unknown>[];
+        const results = await db.exec(sql);
+        const rows = (results.at(-1)?.rows ?? []) as Record<string, unknown>[];
         console.log(`  ✓ ${title.trim()}`);
         console.table(rows.slice(0, 25));
       } catch (e) {

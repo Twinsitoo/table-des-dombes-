@@ -10,7 +10,8 @@
     "db:check": "tsx scripts/check-db.ts",
     "db:check:seed": "tsx scripts/check-db.ts --seed",
     "db:types": "supabase gen types typescript --local > types/database.ts",
-    "build:check": "cross-env NEXT_DIST_DIR=.next-build next build"
+    "build:check": "cross-env NEXT_DIST_DIR=.next-build next build",
+    "db:seed:generate": "tsx scripts/generate-seed.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
