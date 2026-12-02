@@ -130,7 +130,11 @@ begin
   end if;
 
   v_recipe := coalesce(sz.recipe_id, op.recipe_id, it.recipe_id);
-  if v_recipe is null then return null; end if;
+  if v_recipe is null then
+    -- épicerie à variantes (ex. rillettes) : coût moyen des produits des variantes
+    return (select avg(rp.purchase_price_cents) from menu_item_options o
+            join retail_products rp on rp.id = o.retail_product_id where o.menu_item_id = p_item);
+  end if;
   if sz.recipe_id is null then v_coef := coalesce(sz.portion_coef, 1); end if;
 
   return recipe_unit_cost(v_recipe) * v_coef;

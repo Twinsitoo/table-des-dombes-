@@ -24,8 +24,8 @@ function isPublic(pathname: string) {
 
 /** Redirige vers l'accueil du rôle si le module n'est pas autorisé. */
 function guardModule(request: NextRequest, role: Role | null): NextResponse | null {
-  const module = moduleFromPath(request.nextUrl.pathname);
-  if (!module || !role || canAccess(role, module)) return null;
+  const mod = moduleFromPath(request.nextUrl.pathname);
+  if (!mod || !role || canAccess(role, mod)) return null;
   return NextResponse.redirect(new URL(ROLE_HOME[role], request.url));
 }
 
