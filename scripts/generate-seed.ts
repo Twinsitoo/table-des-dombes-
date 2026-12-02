@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { CARTE } from "../lib/seed/carte-data";
 import { RESTAURANT_ID, sid } from "../lib/seed/ids";
 import { SEED_CALENDAR, SEED_CLOSURES, SEED_SERVICE_PERIODS } from "../lib/seed/calendar-data";
+import { SEED_ROOMS, SEED_TABLES } from "../lib/seed/salle-data";
 
 const R = RESTAURANT_ID;
 const out = join(__dirname, "..", "supabase", "seed");
@@ -154,6 +155,17 @@ s2 += insert("set_menu_supplements", C.setMenus.flatMap((m) => m.supplements.map
   surcharge_cents: s.surchargeCents, position: i,
 }))));
 
+
+// ---------- 03 : plan de salle (45 couverts en salle, 20 en terrasse) ----------
+let s3 = `-- Généré par scripts/generate-seed.ts — ne pas modifier à la main\n-- Plan de salle de démonstration, à ajuster dans Salle → Modifier le plan\n\n`;
+s3 += insert("rooms", SEED_ROOMS.map((r) => ({
+  id: r.id, restaurant_id: R, name: r.name, is_outdoor: r.isOutdoor, width: r.width, height: r.height, seasonal: r.seasonal, active: r.active, position: r.position,
+})));
+s3 += insert("tables", SEED_TABLES.map((t) => ({
+  id: t.id, restaurant_id: R, room_id: t.roomId, label: t.label, shape: t.shape, seats: t.seats, min_seats: t.minSeats,
+  x: t.x, y: t.y, width: t.width, height: t.height, rotation: t.rotation, bookable_online: t.bookableOnline, active: t.active,
+})));
 writeFileSync(join(out, "01_restaurant.sql"), s1);
 writeFileSync(join(out, "02_carte.sql"), s2);
+writeFileSync(join(out, "03_salle.sql"), s3);
 console.log(`Seed généré : ${C.items.length} articles, ${C.recipes.length} fiches techniques, ${C.ingredients.length} ingrédients, ${C.setMenus.length} menus, ${C.weeklySpecials.length} semaines de suggestions.`);
