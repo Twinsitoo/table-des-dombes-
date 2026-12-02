@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CARTE } from "../lib/seed/carte-data";
 import { RESTAURANT_ID, sid } from "../lib/seed/ids";
-import { FRENCH_HOLIDAYS } from "../lib/holidays";
+import { SEED_CALENDAR, SEED_CLOSURES, SEED_SERVICE_PERIODS } from "../lib/seed/calendar-data";
 
 const R = RESTAURANT_ID;
 const out = join(__dirname, "..", "supabase", "seed");
@@ -41,29 +41,18 @@ s1 += insert("restaurants", [{
   legal_mentions: "Champs à compléter par le gérant (SIRET, TVA intracommunautaire, adresse, IBAN).",
 }]);
 
-// Horaires indicatifs (à ajuster dans Paramètres) : midi du mardi au dimanche, soir du jeudi au samedi
-const periods: Record<string, V>[] = [];
-for (let wd = 2; wd <= 7; wd++) {
-  periods.push({
-    id: sid(`sp:midi:${wd}`), restaurant_id: R, service: "midi", weekday: wd,
-    opens_at: "12:00", closes_at: "14:30", last_seating_at: "13:45",
-    slot_interval_minutes: 15, max_covers_per_slot: 20, capacity_covers: 65, takeaway_enabled: true, active: true,
-  });
-}
-for (const wd of [4, 5, 6]) {
-  periods.push({
-    id: sid(`sp:soir:${wd}`), restaurant_id: R, service: "soir", weekday: wd,
-    opens_at: "19:00", closes_at: "22:30", last_seating_at: "21:15",
-    slot_interval_minutes: 15, max_covers_per_slot: 20, capacity_covers: 45, takeaway_enabled: true, active: true,
-  });
-}
-s1 += insert("service_periods", periods);
-s1 += insert("public_holidays", FRENCH_HOLIDAYS.filter((h) => h.date >= "2026-01-01" && h.date <= "2027-12-31").map((h) => ({
-  id: sid(`ph:${h.date}`), restaurant_id: R, day: h.date, label: h.label, restaurant_open: true,
+// Horaires indicatifs (à ajuster dans Paramètres) — source unique : lib/seed/calendar-data.ts
+s1 += insert("service_periods", SEED_SERVICE_PERIODS.map((p) => ({
+  id: sid(`sp:${p.service}:${p.weekday}`), restaurant_id: R, service: p.service, weekday: p.weekday,
+  opens_at: p.opensAt, closes_at: p.closesAt, last_seating_at: p.lastSeatingAt,
+  slot_interval_minutes: 15, max_covers_per_slot: 20, capacity_covers: p.capacityCovers ?? 45, takeaway_enabled: true, active: true,
 })));
-s1 += insert("closures", [
-  { id: sid("closure:2027-01"), restaurant_id: R, starts_on: "2027-01-04", ends_on: "2027-01-19", services: ["midi", "soir"], reason: "Congés annuels (exemple, à ajuster)" },
-]);
+s1 += insert("public_holidays", SEED_CALENDAR.holidays.map((h) => ({
+  id: sid(`ph:${h.date}`), restaurant_id: R, day: h.date, label: h.label, restaurant_open: h.restaurantOpen,
+})));
+s1 += insert("closures", SEED_CLOSURES.map((c) => ({
+  id: sid(`closure:${c.startsOn.slice(0, 7)}`), restaurant_id: R, starts_on: c.startsOn, ends_on: c.endsOn, services: c.services, reason: c.reason ?? null,
+})));
 
 // ---------- 02 : la carte ----------
 let s2 = `-- Généré par scripts/generate-seed.ts — ne pas modifier à la main\n-- La vraie carte de La Table des Dombes (prix sur place / à emporter)\n\n`;

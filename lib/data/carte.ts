@@ -23,7 +23,22 @@ async function sb() {
 // ------------------------------------------------------------------ Lecture
 export const getCarte = cache(async (): Promise<CarteData> => {
   if (!isSupabaseConfigured()) return demoDb().carte;
-  const db = await sb();
+  return loadCarte(await sb());
+});
+
+/**
+ * Carte lue avec le client « service role » pour les pages publiques (QR code,
+ * click & collect) : les visiteurs ne sont pas authentifiés, la RLS bloquerait
+ * la lecture. Ne JAMAIS transmettre ce résultat brut au navigateur : il contient
+ * les prix d'achat. Passer par lib/menu/public.ts qui ne garde que le public.
+ */
+export const getPublicCarte = cache(async (): Promise<CarteData> => {
+  if (!isSupabaseConfigured()) return demoDb().carte;
+  const { createAdminClient } = await import("@/lib/supabase/server");
+  return loadCarte(createAdminClient());
+});
+
+async function loadCarte(db: any): Promise<CarteData> {
   const q = async (table: string, select = "*", order?: string) => {
     let req = db.from(table).select(select);
     if (order) req = req.order(order);
@@ -135,7 +150,7 @@ export const getCarte = cache(async (): Promise<CarteData> => {
       })),
     })),
   };
-});
+}
 
 export const getCarteSettings = cache(async (): Promise<CarteSettings> => {
   if (!isSupabaseConfigured()) return demoDb().settings;

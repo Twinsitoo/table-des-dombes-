@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { BookOpen, CalendarDays, ChefHat, FlaskConical, LayoutList, Soup } from "lucide-react";
+import { BookOpen, CalendarDays, ChefHat, FlaskConical, LayoutList, QrCode, Soup } from "lucide-react";
 import { useSession } from "@/lib/auth/session-context";
 import type { Role } from "@/lib/auth/roles";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ const LINKS: { href: string; label: string; icon: React.ComponentType<{ classNam
   { href: "/carte/fiches-techniques", label: "Fiches techniques", icon: ChefHat, roles: ["gerant", "manager", "chef"] },
   { href: "/carte/preparations", label: "Préparations de base", icon: Soup, roles: ["gerant", "manager", "chef"] },
   { href: "/carte/simulateur", label: "Simulateur", icon: FlaskConical, roles: ["gerant", "chef"] },
+  { href: "/carte/qr-code", label: "QR code", icon: QrCode, roles: ["gerant", "manager"] },
 ];
 
 export function CarteNav() {
