@@ -32,8 +32,8 @@ interface Card {
   tickets: KitchenTicket[];
 }
 
-function useNow(ms = 1000) {
-  const [now, setNow] = React.useState(() => Date.now());
+function useNow(start: number, ms = 1000) {
+  const [now, setNow] = React.useState(start);
   React.useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), ms);
     return () => clearInterval(id);
@@ -56,9 +56,9 @@ function beep(ctx: AudioContext | null) {
   o.stop(ctx.currentTime + 0.4);
 }
 
-export function KitchenView({ board, realtime }: { board: KitchenBoard; realtime: boolean }) {
+export function KitchenView({ board, realtime, serverNow }: { board: KitchenBoard; realtime: boolean; serverNow: number }) {
   const router = useRouter();
-  const now = useNow();
+  const now = useNow(serverNow);
   const [filter, setFilter] = React.useState<Filter>("tout");
   const [sound, setSound] = React.useState(false);
   const [full, setFull] = React.useState(false);

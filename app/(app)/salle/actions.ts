@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assertRole } from "@/lib/auth/session";
-import { ALLERGENS } from "@/lib/constants/allergens";
+import { allergen, course, lineSchema, text, uuid } from "@/lib/salle/schemas";
 import {
   addLines, cancelOrder, closeOrder, fireCourse, markServed, offerItem, openTable, saveLayout,
   setBillRequested, setTableState, transferOrder, updateOrder, voidItem,
@@ -17,6 +17,7 @@ async function run(fn: () => Promise<string | number | void>): Promise<ActionRes
     const r = await fn();
     revalidatePath("/salle", "layout");
     revalidatePath("/cuisine", "layout");
+    revalidatePath("/emporter", "layout");
     return { ok: true, id: typeof r === "string" ? r : undefined, count: typeof r === "number" ? r : undefined };
   } catch (e) {
     if (e instanceof z.ZodError) return { ok: false, error: "Données invalides." };
@@ -26,39 +27,6 @@ async function run(fn: () => Promise<string | number | void>): Promise<ActionRes
 
 const SALLE = ["gerant", "manager", "serveur"] as const;
 const MANAGERS = ["gerant", "manager"] as const;
-const uuid = z.guid();
-const allergen = z.enum(ALLERGENS.map((a) => a.code) as [string, ...string[]]);
-const course = z.enum(["aperitif", "entree", "plat", "fromage", "dessert", "boisson"]);
-const size = z.enum(["unique", "petite", "grande", "enfant"]);
-const text = (max: number) => z.string().trim().max(max).optional();
-
-const lineSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("item"),
-    menuItemId: uuid,
-    sizeCode: size,
-    optionId: uuid.nullable(),
-    quantity: z.number().int().min(1).max(50),
-    comment: text(200),
-    cooking: text(30),
-    seatNumber: z.number().int().min(1).max(30).nullable().optional(),
-  }),
-  z.object({
-    kind: z.literal("menu"),
-    setMenuId: uuid,
-    variantId: uuid,
-    quantity: z.number().int().min(1).max(50),
-    comment: text(200),
-    seatNumber: z.number().int().min(1).max(30).nullable().optional(),
-    choices: z.array(z.object({
-      stepId: uuid.nullable(),
-      supplementId: uuid.nullable(),
-      menuItemId: uuid,
-      cooking: text(30),
-      comment: text(200),
-    })).max(10),
-  }),
-]);
 
 export async function openTableAction(tableId: string, covers: number, allergies: string[]) {
   return run(async () => {

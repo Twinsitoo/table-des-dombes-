@@ -338,18 +338,21 @@ export function BillDialog({ order, table, onClose, onCloseOrder, pending }: {
   const [ref, setRef] = React.useState("");
   const lines = order.items.filter((i) => !i.voidedAt);
   const perCover = order.covers ? Math.round(order.totalCents / order.covers) : null;
+  const takeaway = order.mode === "emporter";
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="glass-strong max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-serif text-xl">Addition — table {table?.label ?? "—"}</DialogTitle>
-          <DialogDescription>À saisir ou à transmettre à la caisse enregistreuse, qui encaisse et édite le ticket.</DialogDescription>
+          <DialogTitle className="font-serif text-xl">{takeaway ? `Remise — à emporter n° ${order.number}` : `Addition — table ${table?.label ?? "—"}`}</DialogTitle>
+          <DialogDescription>
+            {takeaway && order.paidOnline ? "Commande déjà payée en ligne : il suffit de la remettre au client." : "À saisir ou à transmettre à la caisse enregistreuse, qui encaisse et édite le ticket."}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="print-area rounded-xl bg-white p-5 font-mono text-[13px] text-neutral-900">
           <p className="text-center font-serif text-lg font-semibold">La Table des Dombes</p>
           <p className="mb-3 text-center text-[11px] text-neutral-500">
-            Table {table?.label ?? "—"} · {order.covers ?? "?"} couvert{(order.covers ?? 0) > 1 ? "s" : ""} · commande n° {order.number} · {formatDateTime(new Date())}
+            {takeaway ? `À emporter · ${order.guestName ?? "client"}` : `Table ${table?.label ?? "—"} · ${order.covers ?? "?"} couvert${(order.covers ?? 0) > 1 ? "s" : ""}`} · commande n° {order.number} · {formatDateTime(new Date())}
           </p>
           <table className="w-full">
             <tbody>
@@ -390,7 +393,7 @@ export function BillDialog({ order, table, onClose, onCloseOrder, pending }: {
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => window.print()}><Printer /> Imprimer la note</Button>
-          <Button size="lg" disabled={pending} onClick={() => onCloseOrder(ref.trim())}><Check /> Encaissée en caisse</Button>
+          <Button size="lg" disabled={pending} onClick={() => onCloseOrder(ref.trim())}><Check /> {takeaway ? (order.paidOnline ? "Remise au client" : "Encaissée et remise") : "Encaissée en caisse"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

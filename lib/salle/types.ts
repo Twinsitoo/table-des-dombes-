@@ -91,11 +91,22 @@ export interface OrderItem {
   courseReady?: Partial<Record<Course, boolean>>;
 }
 
+export type TakeawayStatus = "recue" | "acceptee" | "en_preparation" | "prete" | "recuperee" | "annulee";
+export type OrderChannel = "salle" | "telephone" | "en_ligne" | "uber_eats" | "deliveroo" | "autre";
+
 export interface Order {
   id: string;
   number: number;
   businessDate: string; // AAAA-MM-JJ
   mode: "sur_place" | "emporter";
+  restaurantId?: string;
+  channel?: OrderChannel;
+  /** Vente à emporter : Reçue → Acceptée → En préparation → Prête → Récupérée. */
+  takeawayStatus?: TakeawayStatus;
+  pickupAt?: string; // ISO, créneau de retrait
+  guestPhone?: string;
+  guestEmail?: string;
+  paidOnline?: boolean;
   status: OrderStatus;
   service: Service | null;
   tableId: string | null;

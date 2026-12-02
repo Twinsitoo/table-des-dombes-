@@ -1,14 +1,16 @@
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { isSupabaseConfigured } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/session-context";
 import { demoDb, type DemoSalle } from "./demo-store";
-import { getCarte } from "./carte";
+import { getCarte, getPublicCarte } from "./carte";
 import { getServiceCalendar } from "./calendar";
 import {
   buildCatalogue, computeTotals, coursesOf, resolveRequest, tableStateFor, ticketsForItem, withCourseStatus,
   type LineRequest, type Mode, type PadCatalogue,
 } from "@/lib/salle/engine";
 import { holidayOn, parisParts, serviceAt } from "@/lib/menu/service";
+import { deriveTakeawayStatus, serviceForPickup } from "@/lib/emporter/engine";
 import type { CarteData, Course, Service } from "@/lib/carte/types";
 import type { AllergenCode } from "@/lib/constants/allergens";
 import type { DiningTable, FloorData, KitchenTicket, Order, OrderItem, Room, TableState } from "@/lib/salle/types";
@@ -19,9 +21,24 @@ const uid = () => crypto.randomUUID();
 const nowIso = () => new Date().toISOString();
 const ACTIVE: Order["status"][] = ["ouverte", "en_cours", "addition"];
 
+const publicScope = new AsyncLocalStorage<boolean>();
+
+/**
+ * Exécute `fn` avec le client service role (pages publiques : click & collect).
+ * Les contrôles métier restent appliqués ; seules les règles RLS « équipe » sont contournées.
+ */
+export function runAsPublic<T>(fn: () => Promise<T>): Promise<T> {
+  return publicScope.run(true, fn);
+}
+
+/** Carte : client de l'équipe, ou service role (lecture nettoyée) sur les pages publiques. */
+function loadCarte() {
+  return publicScope.getStore() ? getPublicCarte() : getCarte();
+}
+
 async function sb() {
-  const { createClient } = await import("@/lib/supabase/server");
-  return createClient();
+  const { createAdminClient, createClient } = await import("@/lib/supabase/server");
+  return publicScope.getStore() ? createAdminClient() : createClient();
 }
 
 /** Service et date de travail : service en cours, sinon midi avant 16 h, soir après. */
@@ -32,15 +49,24 @@ export async function workingSlot(at = new Date()): Promise<{ service: Service; 
 }
 
 export async function getPadCatalogue(mode: Mode = "sur_place"): Promise<PadCatalogue> {
-  const [carte, slot] = await Promise.all([getCarte(), workingSlot()]);
+  const [carte, slot] = await Promise.all([loadCarte(), workingSlot()]);
   return buildCatalogue(carte, { ...slot, mode });
+}
+
+/** Catalogue applicable à une commande : sur place = service en cours ; emporter = service du créneau de retrait. */
+export async function catalogueForOrder(order: Pick<Order, "mode" | "pickupAt">): Promise<PadCatalogue> {
+  if (order.mode === "emporter" && order.pickupAt) {
+    const [carte, cal] = await Promise.all([loadCarte(), getServiceCalendar()]);
+    return buildCatalogue(carte, { ...serviceForPickup(cal, new Date(order.pickupAt)), mode: "emporter" });
+  }
+  return getPadCatalogue(order.mode);
 }
 
 // ================================================================== Lecture
 export async function getFloor(): Promise<FloorData> {
   if (!isSupabaseConfigured()) {
     const s = await demo();
-    return structuredClone({ rooms: s.rooms, tables: s.tables, orders: s.orders.filter((o) => ACTIVE.includes(o.status)).map((o) => withCourseStatus(o, s.tickets)) });
+    return structuredClone({ rooms: s.rooms, tables: s.tables, orders: s.orders.filter((o) => o.mode === "sur_place" && ACTIVE.includes(o.status)).map((o) => withCourseStatus(o, s.tickets)) });
   }
   const db = await sb();
   const [rooms, tables, orders] = await Promise.all([
@@ -117,15 +143,15 @@ export async function openTable(tableId: string, covers: number, user: SessionUs
   return data.id;
 }
 
-export async function addLines(orderId: string, requests: LineRequest[], user: SessionUser) {
-  const [carte, cat] = await Promise.all([getCarte(), getPadCatalogue("sur_place")]);
+export async function addLines(orderId: string, requests: LineRequest[], user: SessionUser | null) {
+  const { order } = (await getOrder(orderId)) ?? fail("Commande introuvable.");
+  const [carte, cat] = await Promise.all([loadCarte(), catalogueForOrder(order)]);
   if (!isSupabaseConfigured()) {
     const s = await demo();
     demoAdd(s, carte, cat, orderId, requests, user);
     return;
   }
   const db = await sb();
-  const { order } = (await getOrder(orderId)) ?? fail("Commande introuvable.");
   assertEditable(order);
   const drafts = requests.map((r) => resolveRequest(carte, cat, r, order.mode, order.allergies));
   for (const d of drafts) {
@@ -133,18 +159,18 @@ export async function addLines(orderId: string, requests: LineRequest[], user: S
     const { data, error } = await db
       .from("order_items")
       .insert({
-        restaurant_id: user.restaurantId, order_id: orderId, menu_item_id: rest.menuItemId, set_menu_id: rest.setMenuId,
+        restaurant_id: user?.restaurantId ?? order.restaurantId, order_id: orderId, menu_item_id: rest.menuItemId, set_menu_id: rest.setMenuId,
         set_menu_variant_id: rest.setMenuVariantId, size_code: rest.sizeCode, option_id: rest.optionId, label: rest.label,
         quantity: rest.quantity, unit_price_cents: rest.unitPriceCents, extras_cents: rest.extrasCents, total_cents: rest.totalCents,
         course: rest.course, seat_number: rest.seatNumber, comment: rest.comment ?? null, cooking: rest.cooking ?? null,
-        allergens_flagged: allergensFlagged, vat_lines: vatLines.map(toVatRow), created_by: user.id,
+        allergens_flagged: allergensFlagged, vat_lines: vatLines.map(toVatRow), created_by: user?.id ?? null,
       })
       .select("id")
       .single();
     if (error) throw new Error(error.message);
     if (choices.length) {
       const res = await db.from("order_item_choices").insert(choices.map((c) => ({
-        restaurant_id: user.restaurantId, order_item_id: data.id, step_id: c.stepId, supplement_id: c.supplementId,
+        restaurant_id: user?.restaurantId ?? order.restaurantId, order_item_id: data.id, step_id: c.stepId, supplement_id: c.supplementId,
         menu_item_id: c.menuItemId, label: c.label, size_code: c.sizeCode, option_id: c.optionId, course: c.course,
         surcharge_cents: c.surchargeCents, comment: c.comment ?? null, cooking: c.cooking ?? null, position: c.position,
       })));
@@ -156,7 +182,7 @@ export async function addLines(orderId: string, requests: LineRequest[], user: S
 
 /** Envoie en cuisine les lignes en attente (toutes, ou un seul service : entrées, plats…). */
 export async function fireCourse(orderId: string, course: Course | "all", user: SessionUser): Promise<number> {
-  const carte = await getCarte();
+  const carte = await loadCarte();
   if (!isSupabaseConfigured()) return demoFire(await demo(), carte, orderId, course);
   const db = await sb();
   const { order, table } = (await getOrder(orderId)) ?? fail("Commande introuvable.");
@@ -275,15 +301,22 @@ export async function closeOrder(orderId: string, posTicketRef: string | null) {
     o.status = "cloturee";
     o.closedAt = nowIso();
     o.posTicketRef = posTicketRef ?? undefined;
+    if (o.mode === "emporter") o.takeawayStatus = "recuperee";
     const t = s.tables.find((x) => x.id === o.tableId);
     if (t) setDemoTableState(t, "a_debarrasser");
-    for (const k of s.tickets) if (k.orderId === o.id && ["recu", "en_preparation", "pret"].includes(k.status)) k.status = "servi";
+    for (const k of s.tickets) {
+      if (k.orderId === o.id && ["recu", "en_preparation", "pret"].includes(k.status)) Object.assign(k, { status: o.mode === "emporter" ? "remis" : "servi", servedAt: nowIso() });
+    }
     return;
   }
   const db = await sb();
   const { order } = (await getOrder(orderId)) ?? fail("Commande introuvable.");
-  const { error } = await db.from("orders").update({ status: "cloturee", closed_at: nowIso(), pos_ticket_ref: posTicketRef }).eq("id", orderId);
+  const { error } = await db
+    .from("orders")
+    .update({ status: "cloturee", closed_at: nowIso(), pos_ticket_ref: posTicketRef, ...(order.mode === "emporter" ? { takeaway_status: "recuperee" } : {}) })
+    .eq("id", orderId);
   if (error) throw new Error(error.message);
+  await db.from("kitchen_tickets").update({ status: order.mode === "emporter" ? "remis" : "servi", served_at: nowIso() }).eq("order_id", orderId).in("status", ["recu", "en_preparation", "pret"]);
   if (order.tableId) await setTableStateDb(db, order.tableId, "a_debarrasser");
 }
 
@@ -294,6 +327,7 @@ export async function cancelOrder(orderId: string) {
     if (o.items.some((i) => !i.voidedAt && i.fireStatus !== "en_attente")) fail("Des plats ont déjà été envoyés : annulez-les d'abord.");
     o.status = "annulee";
     o.closedAt = nowIso();
+    if (o.mode === "emporter") o.takeawayStatus = "annulee";
     const t = s.tables.find((x) => x.id === o.tableId);
     if (t) setDemoTableState(t, "libre");
     return;
@@ -301,7 +335,7 @@ export async function cancelOrder(orderId: string) {
   const db = await sb();
   const { order } = (await getOrder(orderId)) ?? fail("Commande introuvable.");
   if (order.items.some((i) => !i.voidedAt && i.fireStatus !== "en_attente")) fail("Des plats ont déjà été envoyés : annulez-les d'abord.");
-  await db.from("orders").update({ status: "annulee", closed_at: nowIso() }).eq("id", orderId);
+  await db.from("orders").update({ status: "annulee", closed_at: nowIso(), ...(order.mode === "emporter" ? { takeaway_status: "annulee" } : {}) }).eq("id", orderId);
   if (order.tableId) await setTableStateDb(db, order.tableId, "libre");
 }
 
@@ -420,7 +454,7 @@ export interface KitchenBoard {
 }
 
 export async function getKitchenBoard(): Promise<KitchenBoard> {
-  const [tickets, floor, carte] = await Promise.all([getKitchenTickets(), getFloor(), getCarte()]);
+  const [tickets, floor, carte] = await Promise.all([getKitchenTickets(), getFloor(), loadCarte()]);
   const since = Date.now() - 12 * 3600_000;
   const recent = Date.now() - 30 * 60_000;
   const live = tickets.filter((k) => {
@@ -500,12 +534,15 @@ export async function setTicketsStatus(ids: string[], status: TicketStep) {
 }
 
 // ================================================================== Mode démo
+const salleSeed = globalThis as unknown as { __ltdSalleSeed?: Promise<void> };
+
 async function demo(): Promise<DemoSalle> {
   const db = demoDb();
   if (!db.salle.seeded) {
     db.salle.seeded = true;
-    await seedLiveService(db.salle);
+    salleSeed.__ltdSalleSeed = seedLiveService(db.salle);
   }
+  await salleSeed.__ltdSalleSeed;
   return db.salle;
 }
 
@@ -518,6 +555,7 @@ function setDemoTableState(t: DiningTable, state: TableState) {
 
 function syncTable(s: DemoSalle, o: Order) {
   Object.assign(o, computeTotals(o));
+  if (o.mode === "emporter") o.takeawayStatus = deriveTakeawayStatus(o, s.tickets);
   const t = s.tables.find((x) => x.id === o.tableId);
   if (t) setDemoTableState(t, tableStateFor(o));
 }
@@ -538,13 +576,13 @@ function demoOpen(s: DemoSalle, tableId: string, covers: number, user: SessionUs
   return order.id;
 }
 
-function demoAdd(s: DemoSalle, carte: CarteData, cat: PadCatalogue, orderId: string, requests: LineRequest[], user: SessionUser, at = nowIso()) {
+function demoAdd(s: DemoSalle, carte: CarteData, cat: PadCatalogue, orderId: string, requests: LineRequest[], user: SessionUser | null, at = nowIso()) {
   const o = s.orders.find((x) => x.id === orderId) ?? fail("Commande introuvable.");
   assertEditable(o);
   const drafts = requests.map((r) => resolveRequest(carte, cat, r, o.mode, o.allergies));
   for (const d of drafts) {
     o.items.push({
-      ...d, id: uid(), fireStatus: "en_attente", sentAt: null, offered: false, voidedAt: null, createdBy: user.id, createdAt: at,
+      ...d, id: uid(), fireStatus: "en_attente", sentAt: null, offered: false, voidedAt: null, createdBy: user?.id ?? null, createdAt: at,
       choices: d.choices.map((c) => ({ ...c, id: uid() })),
     });
   }
@@ -611,7 +649,7 @@ function demoOffer(s: DemoSalle, orderId: string, itemId: string, reason: string
 
 /** Service en cours simulé : quelques tables occupées à différents stades. */
 async function seedLiveService(s: DemoSalle) {
-  const [carte, slot] = await Promise.all([getCarte(), workingSlot()]);
+  const [carte, slot] = await Promise.all([loadCarte(), workingSlot()]);
   const cat = buildCatalogue(carte, { ...slot, mode: "sur_place" });
   const server: SessionUser = { id: "demo-camille", fullName: "Camille (démo)", email: null, role: "serveur", restaurantId: "demo", restaurantName: "La Table des Dombes", demo: true };
   const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
@@ -671,7 +709,9 @@ function mapOrder(o: any): Order {
   const vat: Order["vatBreakdown"] = {};
   for (const [k, v] of Object.entries((o.vat_breakdown ?? {}) as Record<string, any>)) vat[k] = { htCents: v.ht_cents ?? v.htCents ?? 0, tvaCents: v.tva_cents ?? v.tvaCents ?? 0 };
   return {
-    id: o.id, number: o.number, businessDate: o.business_date, mode: o.mode, status: o.status, service: o.service, tableId: o.table_id,
+    id: o.id, restaurantId: o.restaurant_id, number: o.number, businessDate: o.business_date, mode: o.mode, status: o.status,
+    channel: o.channel ?? undefined, takeawayStatus: o.takeaway_status ?? undefined, pickupAt: o.pickup_at ?? undefined,
+    guestPhone: o.guest_phone ?? undefined, guestEmail: o.guest_email ?? undefined, paidOnline: !!o.paid_online, service: o.service, tableId: o.table_id,
     covers: o.covers, serverId: o.server_id, serverName: null, guestName: o.guest_name ?? undefined, notes: o.notes ?? undefined,
     allergies: o.allergies ?? [], subtotalCents: o.subtotal_cents, offeredCents: o.offered_cents, totalCents: o.total_cents, vatBreakdown: vat,
     posTicketRef: o.pos_ticket_ref ?? undefined, openedAt: o.opened_at, closedAt: o.closed_at,
@@ -710,7 +750,13 @@ async function refreshOrderDb(db: any, orderId: string) {
   if (!res) return;
   const t = computeTotals(res.order);
   const vat = Object.fromEntries(Object.entries(t.vatBreakdown).map(([k, v]) => [k, { ht_cents: v.htCents, tva_cents: v.tvaCents }]));
-  await db.from("orders").update({ subtotal_cents: t.subtotalCents, offered_cents: t.offeredCents, total_cents: t.totalCents, vat_breakdown: vat }).eq("id", orderId);
+  const row: Record<string, unknown> = { subtotal_cents: t.subtotalCents, offered_cents: t.offeredCents, total_cents: t.totalCents, vat_breakdown: vat };
+  if (res.order.mode === "emporter") {
+    const tk = await db.from("kitchen_tickets").select("order_id, status").eq("order_id", orderId);
+    const next = deriveTakeawayStatus(res.order, ((tk.data ?? []) as any[]).map((k) => ({ orderId: k.order_id, status: k.status })));
+    if (next !== res.order.takeawayStatus) row.takeaway_status = next;
+  }
+  await db.from("orders").update(row).eq("id", orderId);
   if (res.order.tableId && res.order.status !== "addition") await setTableStateDb(db, res.order.tableId, tableStateFor(res.order));
 }
 
@@ -730,3 +776,6 @@ function clean<T extends object>(o: T): Partial<T> {
 function fail(msg: string): never {
   throw new Error(msg);
 }
+
+/** Accès internes partagés avec le module emporter (même magasin démo, mêmes mappings). */
+export const salleInternals = { demo, sb, loadCarte, mapOrder, ORDER_SELECT, refreshOrderDb, syncTable, fail };

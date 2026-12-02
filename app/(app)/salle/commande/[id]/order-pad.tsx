@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ArrowLeft, ArrowRightLeft, BellRing, Check, ChefHat, Clock, Gift, MoreHorizontal, Receipt, Search, Send, Sparkles, Trash2, Undo2, Users, X,
+  AlertTriangle, ArrowLeft, ArrowRightLeft, BellRing, Check, ChefHat, Clock, Gift, MoreHorizontal, Receipt, Search, Send, ShoppingBag, Sparkles, Trash2, Undo2, Users, X,
 } from "lucide-react";
 import { GlassCard } from "@/components/glass";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { StatusBadge } from "@/components/data/status-badge";
 import { useSession } from "@/lib/auth/session-context";
 import { ALLERGEN_BY_CODE, type AllergenCode } from "@/lib/constants/allergens";
 import { COURSE_LABELS } from "@/lib/carte/labels";
+import { TAKEAWAY_STATUS_META } from "@/lib/emporter/engine";
 import { courseRank, courseStatusOf, coursesOf, TABLE_STATE_META, tableStateFor, type ItemRequest, type MenuRequest, type PadCatalogue, type PadItem, type PadSetMenu } from "@/lib/salle/engine";
 import { formatCents, formatMenuPrice, formatTime } from "@/lib/format";
 import type { Course } from "@/lib/carte/types";
@@ -28,7 +29,8 @@ import { AllergiesDialog, BillDialog, ItemDialog, MenuDialog, ReasonDialog, Tran
 
 type Tab = "menus" | "suggestions" | string;
 
-export function OrderPad({ order, table, catalogue, freeTables }: {
+export function OrderPad({ order, table, catalogue, freeTables, variant = "salle" }: {
+  variant?: "salle" | "emporter";
   order: Order;
   table: DiningTable | null;
   catalogue: PadCatalogue;
@@ -38,6 +40,8 @@ export function OrderPad({ order, table, catalogue, freeTables }: {
   const { role } = useSession();
   const isManager = role === "gerant" || role === "manager";
   const closed = order.status === "cloturee" || order.status === "annulee";
+  const takeaway = variant === "emporter";
+  const back = takeaway ? "/emporter" : "/salle";
   const [pending, start] = React.useTransition();
   const [drafts, setDrafts] = React.useState<Draft[]>([]);
   const [tab, setTab] = React.useState<Tab>(catalogue.setMenus.length ? "menus" : catalogue.categories[0]?.id ?? "menus");
@@ -112,38 +116,58 @@ export function OrderPad({ order, table, catalogue, freeTables }: {
     <div className="space-y-4 pb-24 lg:pb-0">
       {/* En-tête */}
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/salle" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Retour au plan"><ArrowLeft /></Link>
+        <Link href={back} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={takeaway ? "Retour aux commandes à emporter" : "Retour au plan"}><ArrowLeft /></Link>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-serif text-3xl font-semibold">Table {table?.label ?? "—"}</h1>
-            <StatusBadge label={closed ? (order.status === "annulee" ? "Annulée" : "Clôturée") : TABLE_STATE_META[state].label} tone={closed ? "neutral" : TABLE_STATE_META[state].tone} />
+            {takeaway ? (
+              <>
+                <h1 className="flex items-center gap-2 font-serif text-3xl font-semibold"><ShoppingBag className="size-6 text-emporter" />{order.guestName ?? "À emporter"}</h1>
+                <StatusBadge label={TAKEAWAY_STATUS_META[order.takeawayStatus ?? "recue"].label} tone={TAKEAWAY_STATUS_META[order.takeawayStatus ?? "recue"].tone} />
+                {order.paidOnline && <StatusBadge label="Payée en ligne" tone="ok" />}
+              </>
+            ) : (
+              <>
+                <h1 className="font-serif text-3xl font-semibold">Table {table?.label ?? "—"}</h1>
+                <StatusBadge label={closed ? (order.status === "annulee" ? "Annulée" : "Clôturée") : TABLE_STATE_META[state].label} tone={closed ? "neutral" : TABLE_STATE_META[state].tone} />
+              </>
+            )}
           </div>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <span>Commande n° {order.number}</span>
-            <span className="inline-flex items-center gap-1"><Clock className="size-3.5" />{formatTime(order.openedAt)} · {minutes} min</span>
+            <span>{takeaway ? "À emporter n° " : "Commande n° "}{order.number}</span>
+            {takeaway ? (
+              <>
+                {order.pickupAt && <span className="inline-flex items-center gap-1 font-medium text-foreground"><Clock className="size-3.5" />retrait {formatTime(order.pickupAt)}</span>}
+                {order.guestPhone && <a href={`tel:${order.guestPhone.replace(/s/g, "")}`} className="hover:text-foreground">{order.guestPhone}</a>}
+                {order.notes && <span className="text-warn italic">« {order.notes} »</span>}
+              </>
+            ) : (
+              <span className="inline-flex items-center gap-1"><Clock className="size-3.5" />{formatTime(order.openedAt)} · {minutes} min</span>
+            )}
             {order.serverName && <span>{order.serverName}</span>}
           </p>
         </div>
         {!closed && (
           <div className="flex flex-wrap items-center gap-2">
+            {!takeaway && (
             <div className="glass inline-flex items-center gap-1 rounded-xl px-1 py-0.5">
               <Button variant="ghost" size="icon-sm" disabled={pending || (order.covers ?? 1) <= 1} onClick={() => call(() => updateOrderAction(order.id, { covers: (order.covers ?? 1) - 1 }))} aria-label="Un couvert de moins">−</Button>
               <span className="inline-flex items-center gap-1 px-1 text-sm font-medium tabular"><Users className="size-4 text-salle" />{order.covers ?? "?"}</span>
               <Button variant="ghost" size="icon-sm" disabled={pending} onClick={() => call(() => updateOrderAction(order.id, { covers: (order.covers ?? 0) + 1 }))} aria-label="Un couvert de plus">+</Button>
             </div>
+            )}
             <Button variant="outline" onClick={() => setDialog("allergies")} className={cn(order.allergies.length && "border-alert/50 text-alert")}>
               <AlertTriangle /> {order.allergies.length ? order.allergies.map((a) => ALLERGEN_BY_CODE[a].fr).join(", ") : "Allergies"}
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label="Plus d'actions" />}><MoreHorizontal /></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => setDialog("transfer")}><ArrowRightLeft /> Changer de table</DropdownMenuItem>
+                {!takeaway && <DropdownMenuItem onClick={() => setDialog("transfer")}><ArrowRightLeft /> Changer de table</DropdownMenuItem>}
                 {order.status === "addition" && <DropdownMenuItem onClick={() => call(() => billAction(order.id, false), "Retour en service")}><Undo2 /> Reprendre la commande</DropdownMenuItem>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-alert"
                   disabled={live.some((i) => i.fireStatus !== "en_attente")}
-                  onClick={() => call(() => cancelOrderAction(order.id), "Commande annulée, table libérée", () => router.push("/salle"))}
+                  onClick={() => call(() => cancelOrderAction(order.id), takeaway ? "Commande annulée" : "Commande annulée, table libérée", () => router.push(back))}
                 >
                   <X /> Annuler la commande
                 </DropdownMenuItem>
@@ -238,9 +262,9 @@ export function OrderPad({ order, table, catalogue, freeTables }: {
                   </ul>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <Button variant="outline" disabled={pending} onClick={() => saveDrafts()}><Check /> Enregistrer</Button>
-                    <Button disabled={pending} onClick={() => saveDrafts(earliest(drafts.map((d) => d.course), live))}><Send /> Envoyer</Button>
+                    <Button disabled={pending} onClick={() => saveDrafts(takeaway ? "all" : earliest(drafts.map((d) => d.course), live))}><Send /> Envoyer</Button>
                   </div>
-                  <p className="mt-1.5 text-[11px] text-muted-foreground">« Envoyer » transmet le premier service en attente ; les suivants restent à réclamer.</p>
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">{takeaway ? "« Envoyer » transmet toute la commande en cuisine ; « Enregistrer » la garde pour plus tard." : "« Envoyer » transmet le premier service en attente ; les suivants restent à réclamer."}</p>
                 </div>
               </motion.div>
             )}
@@ -264,7 +288,7 @@ export function OrderPad({ order, table, catalogue, freeTables }: {
                       {c === firstPending ? <Send /> : <BellRing />} {c === firstPending ? "Envoyer" : "Réclamer"}
                     </Button>
                   )}
-                  {!closed && !waiting && sent && (
+                  {!closed && !waiting && sent && !takeaway && (
                     <Button size="xs" variant="ghost" disabled={pending} onClick={() => call(() => servedAction(order.id, c), `${COURSE_LABELS[c]}s servis`)}><Check /> Servi</Button>
                   )}
                 </div>
@@ -307,10 +331,10 @@ export function OrderPad({ order, table, catalogue, freeTables }: {
                 <Button
                   size="lg"
                   disabled={pending || !live.length || drafts.length > 0}
-                  onClick={() => (order.status === "addition" ? setDialog("bill") : call(() => billAction(order.id, true), "Addition demandée", () => setDialog("bill")))}
+                  onClick={() => (takeaway || order.status === "addition" ? setDialog("bill") : call(() => billAction(order.id, true), "Addition demandée", () => setDialog("bill")))}
                   className="bg-emporter text-black hover:bg-emporter/90"
                 >
-                  <Receipt /> Addition
+                  <Receipt /> {takeaway ? "Remettre" : "Addition"}
                 </Button>
               </div>
             )}
@@ -362,7 +386,7 @@ export function OrderPad({ order, table, catalogue, freeTables }: {
           table={table}
           pending={pending}
           onClose={() => setDialog(null)}
-          onCloseOrder={(ref) => call(() => closeOrderAction(order.id, ref), `Table ${table?.label ?? ""} clôturée — à débarrasser`, () => router.push("/salle"))}
+          onCloseOrder={(ref) => call(() => closeOrderAction(order.id, ref), takeaway ? `Commande n° ${order.number} remise au client` : `Table ${table?.label ?? ""} clôturée — à débarrasser`, () => router.push(back))}
         />
       )}
     </div>

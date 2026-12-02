@@ -3,6 +3,7 @@ import { CARTE } from "@/lib/seed/carte-data";
 import { SEED_ROOMS, SEED_TABLES } from "@/lib/seed/salle-data";
 import type { CarteData } from "@/lib/carte/types";
 import type { DiningTable, KitchenTicket, Order, Room } from "@/lib/salle/types";
+import type { Preorder } from "@/lib/emporter/engine";
 
 /**
  * Base de données en mémoire du mode démo (sans Supabase).
@@ -21,6 +22,7 @@ interface DemoDb {
   carte: CarteData;
   settings: { foodCostTarget: number; takeawayRuleCents: number };
   salle: DemoSalle;
+  emporter: { seeded: boolean; preorders: Preorder[] };
 }
 
 const g = globalThis as unknown as { __ltdDemoDb?: DemoDb };
@@ -31,9 +33,11 @@ export function demoDb(): DemoDb {
       carte: structuredClone(CARTE),
       settings: { foodCostTarget: 0.3, takeawayRuleCents: 100 },
       salle: { seeded: false, rooms: structuredClone(SEED_ROOMS), tables: structuredClone(SEED_TABLES), orders: [], tickets: [] },
+      emporter: { seeded: false, preorders: [] },
     };
   }
   // Rechargement à chaud après l'ajout du module salle : on complète l'objet existant.
   g.__ltdDemoDb.salle ??= { seeded: false, rooms: structuredClone(SEED_ROOMS), tables: structuredClone(SEED_TABLES), orders: [], tickets: [] };
+  g.__ltdDemoDb.emporter ??= { seeded: false, preorders: [] };
   return g.__ltdDemoDb;
 }
