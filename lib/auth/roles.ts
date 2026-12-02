@@ -45,6 +45,16 @@ export function canSeeFinancials(role: Role) {
   return role === "gerant";
 }
 
+/** Module correspondant à un chemin (« /carte/menus » → « carte »). Les URL des modules = /<clé>. */
+export function moduleFromPath(pathname: string): ModuleKey | null {
+  const seg = pathname.split("/")[1] as ModuleKey;
+  return (ALL as string[]).includes(seg) ? seg : null;
+}
+
+export function isRole(value: unknown): value is Role {
+  return typeof value === "string" && (ROLES as readonly string[]).includes(value);
+}
+
 export function canAccess(role: Role, module: ModuleKey) {
   return ROLE_MODULES[role].includes(module);
 }

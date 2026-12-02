@@ -9,7 +9,8 @@
     "lint": "eslint",
     "db:check": "tsx scripts/check-db.ts",
     "db:check:seed": "tsx scripts/check-db.ts --seed",
-    "db:types": "supabase gen types typescript --local > types/database.ts"
+    "db:types": "supabase gen types typescript --local > types/database.ts",
+    "build:check": "cross-env NEXT_DIST_DIR=.next-build next build"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -46,6 +47,7 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "cross-env": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "supabase": "^3.5.0",
