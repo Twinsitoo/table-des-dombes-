@@ -29,6 +29,10 @@
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
   --color-chart-1: var(--chart-1);
   --color-ring: var(--ring);
   --color-input: var(--input);
@@ -117,6 +121,11 @@
   --chart-3: #d97706;
   --chart-4: #be123c;
   --chart-5: #0891b2;
+  /* Séries catégorielles des graphiques (validées daltonisme, ordre fixe) */
+  --series-1: #0d9488;
+  --series-2: #7c3aed;
+  --series-3: #d97706;
+  --series-4: #be123c;
   --radius: 0.75rem;
   --sidebar: rgba(255, 255, 255, 0.5);
   --sidebar-foreground: #14232a;
@@ -175,6 +184,10 @@
   --chart-3: #f59e0b;
   --chart-4: #be123c;
   --chart-5: #67e8f9;
+  --series-1: #0d9488;
+  --series-2: #8b5cf6;
+  --series-3: #d97706;
+  --series-4: #e11d48;
   --sidebar: rgba(255, 255, 255, 0.04);
   --sidebar-foreground: #eef6f7;
   --sidebar-primary: #5eead4;
