@@ -34,6 +34,8 @@ export interface TableSummary {
     allergies: AllergenCode[];
     serverName: string | null;
   } | null;
+  /** Prochaine réservation sur cette table (dans l’heure). */
+  booking?: { time: string; guestName: string; partySize: number } | null;
 }
 
 const STATE_STYLE: Record<TableState, string> = {
@@ -210,7 +212,13 @@ function TableTile({ room, summary, now, onClick }: { room: Room; summary: Table
           {order.allergies.length > 0 && <AlertTriangle className="absolute -top-1.5 -left-1.5 size-4 rounded-full bg-background text-alert" aria-label="Allergies signalées" />}
         </>
       ) : (
-        <span className="text-[11px] leading-none text-muted-foreground">{state === "a_debarrasser" ? "à débarrasser" : `${t.seats} pl.`}</span>
+        summary.booking && state !== "a_debarrasser" ? (
+          <span className="max-w-full truncate px-0.5 text-[11px] leading-tight text-cave" title={`Réservée ${summary.booking.time} · ${summary.booking.guestName} (${summary.booking.partySize})`}>
+            {summary.booking.time} · {summary.booking.partySize}p
+          </span>
+        ) : (
+          <span className="text-[11px] leading-none text-muted-foreground">{state === "a_debarrasser" ? "à débarrasser" : `${t.seats} pl.`}</span>
+        )
       )}
     </motion.button>
   );

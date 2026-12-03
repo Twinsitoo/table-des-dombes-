@@ -13,6 +13,10 @@ export interface ServicePeriod {
   closesAt: string;
   lastSeatingAt: string;
   capacityCovers?: number;
+  /** Pas des créneaux de réservation (15 min par défaut). */
+  slotIntervalMinutes?: number;
+  /** Couverts maximum arrivant sur un même créneau (20 par défaut). */
+  maxCoversPerSlot?: number;
 }
 
 export interface ServiceCalendar {

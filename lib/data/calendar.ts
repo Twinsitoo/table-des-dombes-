@@ -26,6 +26,7 @@ export const getServiceCalendar = cache(async (): Promise<ServiceCalendar> => {
     periods: (periods.data as any[]).map((p) => ({
       service: p.service, weekday: p.weekday, opensAt: hhmm(p.opens_at), closesAt: hhmm(p.closes_at),
       lastSeatingAt: hhmm(p.last_seating_at), capacityCovers: p.capacity_covers,
+      slotIntervalMinutes: p.slot_interval_minutes, maxCoversPerSlot: p.max_covers_per_slot,
     })),
     closures: (closures.data as any[]).map((c) => ({ startsOn: c.starts_on, endsOn: c.ends_on, services: c.services, reason: c.reason ?? undefined })),
     holidays: (holidays.data as any[]).map((h) => ({ date: h.day, label: h.label, restaurantOpen: h.restaurant_open })),
