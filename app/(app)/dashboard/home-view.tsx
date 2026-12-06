@@ -7,16 +7,16 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import { toast } from "sonner";
 import {
-  ArrowRight, BarChart3, CalendarCheck, Check, ChevronDown, Euro, FileWarning, Loader2, Mail, MessageSquareQuote, Percent, Send,
+  ArrowRight, BarChart3, Check, ChevronDown, Euro, FileWarning, Loader2, Mail, MessageSquareQuote, Percent, Send,
   ShoppingBag, Sparkles, Star, Truck, Users, Zap, type LucideIcon,
 } from "lucide-react";
 import { GlassCard, KpiCard } from "@/components/glass";
 import { Button } from "@/components/ui/button";
 import type { TodayActions } from "@/lib/data/today-actions";
-import { formatCents, formatDate, formatEuros, formatNumber, formatPercent, formatTime } from "@/lib/format";
+import { formatCents, formatDate, formatEuros, formatNumber, formatPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  confirmReservationsAction, publishRepliesAction, reconcileClosingsAction, remindInvoicesAction, sendSupplierOrdersAction,
+  publishRepliesAction, reconcileClosingsAction, remindInvoicesAction, sendSupplierOrdersAction,
 } from "./actions";
 import { OrdersDialog } from "@/components/actions/orders-dialog";
 
@@ -36,7 +36,7 @@ export interface HomeData {
   actions: TodayActions;
 }
 
-type Key = "orders" | "reservations" | "invoices" | "reviews" | "closings";
+type Key = "orders" | "invoices" | "reviews" | "closings";
 
 const longDate = (iso: string) => {
   const s = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
@@ -59,7 +59,6 @@ export function HomeView({ data }: { data: HomeData }) {
 
   const rows: { key: Key; count: number; visible: boolean }[] = [
     { key: "orders", count: a.orders.length, visible: true },
-    { key: "reservations", count: a.reservations.length, visible: true },
     { key: "reviews", count: a.reviews.length, visible: true },
     { key: "invoices", count: a.invoices.length, visible: isGerant },
     { key: "closings", count: a.closings.length, visible: isGerant },
@@ -76,7 +75,6 @@ export function HomeView({ data }: { data: HomeData }) {
   async function run(k: Key, silent = false): Promise<boolean> {
     let res: { ok: boolean; error?: string; data?: number };
     if (k === "orders") res = await sendSupplierOrdersAction(a.orders.map((o) => ({ supplierId: o.supplierId, subject: o.draft.subject, body: o.draft.body, source: "modele" as const })));
-    else if (k === "reservations") res = await confirmReservationsAction(a.reservations.map((r) => r.id));
     else if (k === "invoices") res = await remindInvoicesAction(a.invoices.map((i) => i.id));
     else if (k === "reviews") res = await publishRepliesAction(a.reviews.map((r) => ({ id: r.id, reply: r.reply })));
     else res = await reconcileClosingsAction(a.closings.map((c) => c.date));
@@ -174,18 +172,6 @@ export function HomeView({ data }: { data: HomeData }) {
                     <div key={o.supplierId} className="flex items-baseline justify-between gap-3 text-sm">
                       <span className="truncate"><span className="font-medium">{o.supplierName}</span> <span className="text-muted-foreground">· {o.lines.map((l) => l.label).slice(0, 3).join(", ")}{o.lines.length > 3 ? "…" : ""}</span></span>
                       <span className="shrink-0 tabular text-muted-foreground">{formatCents(o.totalCents)}</span>
-                    </div>
-                  ))} />
-              )}
-              {a.reservations.length > 0 && (
-                <ActionRow icon={CalendarCheck} accent="text-salle bg-salle/15" done={done.has("reservations")} busy={busy === "reservations" || busy === "all"}
-                  title={`Confirmer ${a.reservations.length} réservation${a.reservations.length > 1 ? "s" : ""}`}
-                  subtitle={`${a.reservations.reduce((n, r) => n + r.partySize, 0)} couverts en attente de confirmation`}
-                  cta="Confirmer tout" ctaIcon={Check} onCta={() => runOne("reservations")}
-                  details={a.reservations.map((r) => (
-                    <div key={r.id} className="flex justify-between gap-3 text-sm">
-                      <span className="truncate font-medium">{r.guestName}</span>
-                      <span className="shrink-0 tabular text-muted-foreground">{formatDate(r.startsAt)} · {formatTime(r.startsAt)} · {r.partySize} pers.</span>
                     </div>
                   ))} />
               )}
@@ -294,7 +280,6 @@ export function HomeView({ data }: { data: HomeData }) {
 
 const SUCCESS: Record<Key, (n: number) => string> = {
   orders: (n) => `${n} commande${n > 1 ? "s" : ""} envoyée${n > 1 ? "s" : ""} aux fournisseurs`,
-  reservations: (n) => `${n} réservation${n > 1 ? "s" : ""} confirmée${n > 1 ? "s" : ""} — les clients sont prévenus`,
   invoices: (n) => `${n} relance${n > 1 ? "s" : ""} envoyée${n > 1 ? "s" : ""}`,
   reviews: (n) => `${n} réponse${n > 1 ? "s" : ""} publiée${n > 1 ? "s" : ""}`,
   closings: (n) => `${n} clôture${n > 1 ? "s" : ""} validée${n > 1 ? "s" : ""}`,

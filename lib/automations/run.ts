@@ -56,6 +56,7 @@ function seedDemo(): DemoAuto {
       if (cron) logs.push(mk(key, day, Number(cron[1]), Number(cron[0])));
       else for (let i = 0; i < count; i++) logs.push(mk(key, day, 9 + Math.floor(rnd() * 13), Math.floor(rnd() * 59)));
     }
+    logs.push(mk("reservation.last_call", day, 10, 30), mk("reservation.last_call", day, 17, 45));
     if (rnd() < 0.15) logs.push(mk("review.negative", day, 14, 12));
     if (rnd() < 0.25) logs.push(mk("supplier_invoice.ocr", day, 10, 5));
   }

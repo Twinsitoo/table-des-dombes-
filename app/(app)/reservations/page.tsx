@@ -1,10 +1,9 @@
 import { requireUser } from "@/lib/auth/session";
-import { QuickBar } from "@/components/actions/quick-bar";
-import { getPendingReservations } from "@/lib/data/today-actions";
+import { AutoConfirmStrip } from "@/components/actions/auto-confirm-strip";
 import { PageHeader } from "@/components/data/page-header";
 import { getServiceCalendar } from "@/lib/data/calendar";
 import { getFloor } from "@/lib/data/salle";
-import { getReservationSettings, getWaitlist, listReservations } from "@/lib/data/reservations";
+import { LAST_CALL_MINUTES, getReservationSettings, getWaitlist, listReservations } from "@/lib/data/reservations";
 import { addDaysIso, parisParts } from "@/lib/menu/service";
 import { ReservationsView } from "./reservations-view";
 
@@ -36,7 +35,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
         title="Réservations"
         description="Le service du jour, le calendrier et la liste d’attente."
       />
-      <QuickBar data={["gerant","manager"].includes(user.role) ? { reservations: await getPendingReservations() } : {}} />
+      <AutoConfirmStrip today={list.filter((r) => parisParts(new Date(r.startsAt)).date === today)} minutesBefore={LAST_CALL_MINUTES} />
       <ReservationsView
         date={date}
         today={today}

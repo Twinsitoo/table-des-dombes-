@@ -306,6 +306,64 @@ export async function respondByToken(token: string, action: "confirmer" | "annul
     fail("Votre réservation sera confirmée dès l'enregistrement de l'empreinte bancaire.");
   }
   await runAsPublic(() => setReservationStatus(r.id, action === "confirmer" ? "confirmee" : "annulee", null, action === "annuler" ? "Annulée par le client" : undefined));
+  if (action === "confirmer") await runAsPublic(() => stampReservation(r.id, { guestConfirmedAt: nowIso() }));
+}
+
+async function stampReservation(id: string, stamp: { lastCallAt?: string; guestConfirmedAt?: string }) {
+  if (!isSupabaseConfigured()) {
+    const d = (await demo()).list.find((x) => x.id === id);
+    if (d) Object.assign(d, stamp);
+    return;
+  }
+  const db = await sb();
+  const row: Record<string, string> = {};
+  if (stamp.lastCallAt) row.last_call_at = stamp.lastCallAt;
+  if (stamp.guestConfirmedAt) row.guest_confirmed_at = stamp.guestConfirmedAt;
+  const { error } = await db.from("reservations").update(row).eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+// ------------------------------------------------------------------ SMS automatique avant l'arrivée
+/** Délai avant l'arrivée à partir duquel le SMS « vous venez toujours ? » part. */
+export const LAST_CALL_MINUTES = 120;
+let lastCallRun = 0;
+
+/**
+ * Envoie, ~2 h avant l'heure prévue, un SMS « vous venez toujours ? » (liens confirmer / annuler)
+ * aux clients qui n'ont pas encore confirmé. Personne n'a à confirmer à la main : une réservation
+ * prise par téléphone est confirmée d'office ; une annulation par SMS libère la table toute seule.
+ * Appelée par la tâche planifiée (n8n / cron, toutes les 15 min) et à l'ouverture de l'application.
+ */
+export async function sendLastCalls(opts: { throttle?: boolean } = {}): Promise<number> {
+  if (opts.throttle) {
+    if (Date.now() - lastCallRun < 5 * 60_000) return 0;
+    lastCallRun = Date.now();
+  }
+  const { triggerAutomation } = await import("@/lib/automations/run");
+  const today = parisParts(new Date()).date;
+  const now = Date.now();
+  const list = (await runAsPublic(() => listReservations(today, today))).filter((r) => {
+    const start = Date.parse(r.startsAt);
+    return ["confirmee", "en_attente"].includes(r.status) && r.guestPhone && !r.guestConfirmedAt && !r.lastCallAt
+      && start > now && start - now <= LAST_CALL_MINUTES * 60_000
+      // Réservé il y a moins de 3 h avant l'arrivée : le client vient d'appeler, inutile de le relancer
+      && start - Date.parse(r.createdAt) > 3 * 3_600_000;
+  });
+  const app = process.env.NEXT_PUBLIC_APP_URL ?? "";
+  let sent = 0;
+  for (const r of list) {
+    const time = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(new Date(r.startsAt)).replace(":", "h");
+    const first = r.guestName.split(" ")[0];
+    const res = await triggerAutomation("reservation.last_call", {
+      reservationId: r.id, guestName: r.guestName, phone: r.guestPhone, time, partySize: r.partySize,
+      sms: `Bonjour ${first}, nous vous attendons ${r.service === "midi" ? "ce midi" : "ce soir"} à ${time} pour ${r.partySize} pers. à La Table des Dombes. Confirmez : ${app}/r/${r.confirmToken}?action=confirmer — Empêchement ? ${app}/r/${r.confirmToken}?action=annuler`,
+      confirmUrl: `${app}/r/${r.confirmToken}?action=confirmer`, cancelUrl: `${app}/r/${r.confirmToken}?action=annuler`,
+    });
+    if (res.status !== "success") break; // désactivée, ou webhook n8n non renseigné : on réessaiera au prochain passage
+    await runAsPublic(() => stampReservation(r.id, { lastCallAt: nowIso() }));
+    sent++;
+  }
+  return sent;
 }
 
 export async function setCardHold(id: string, status: CardHoldStatus, extra: { setupIntentId?: string; paymentLink?: string } = {}) {
@@ -377,7 +435,7 @@ function mapReservation(r: any): Reservation {
     occasion: r.occasion ?? undefined, notes: r.notes ?? undefined, internalNotes: r.internal_notes ?? undefined, tableIds: r.table_ids ?? [],
     cardHoldStatus: r.card_hold_status ?? null, paymentLink: r.stripe_payment_link ?? undefined, confirmToken: r.confirm_token,
     confirmedAt: r.confirmed_at, arrivedAt: r.arrived_at, seatedAt: r.seated_at, finishedAt: r.finished_at, cancelledAt: r.cancelled_at,
-    cancelReason: r.cancel_reason ?? undefined, reminderSentAt: r.reminder_sent_at, createdAt: r.created_at,
+    cancelReason: r.cancel_reason ?? undefined, reminderSentAt: r.reminder_sent_at, lastCallAt: r.last_call_at ?? null, guestConfirmedAt: r.guest_confirmed_at ?? null, createdAt: r.created_at,
   };
 }
 
@@ -447,7 +505,7 @@ async function seedReservations() {
     const x = r();
     const status: ReservationStatus = past
       ? x < 0.88 ? "terminee" : x < 0.93 ? "no_show" : "annulee"
-      : x < 0.85 ? "confirmee" : x < 0.95 ? "en_attente" : "annulee";
+      : x < 0.95 ? (cardHoldRequired(size, { ...settings.noShow, enabled: true }) && x > 0.8 ? "en_attente" : "confirmee") : "annulee";
     const source: ReservationSource = pick(["telephone", "telephone", "en_ligne", "en_ligne", "widget", "sans_rdv"] as ReservationSource[]);
     const name = `${pick(FIRST)} ${pick(LAST)}`;
     const startsAt = slot.startsAt;
@@ -468,6 +526,12 @@ async function seedReservations() {
       seatedAt: status === "terminee" ? ends(5) : null, finishedAt: status === "terminee" ? ends(settings.durationMinutes - 10) : null,
       cancelledAt: status === "annulee" ? ends(-600) : null, cancelReason: status === "annulee" ? pick(["Empêchement", "Malade", "Changement de programme"]) : undefined,
       reminderSentAt: past ? ends(-1440) : null, createdAt,
+      ...(() => {
+        // Démo : la veille et le jour même, une partie des clients a déjà confirmé par SMS ; aux autres, le SMS de H-2 est parti
+        if (!["confirmee", "terminee", "no_show"].includes(status) || offset < -1 || offset > 1) return {};
+        const served = new Date(startsAt).getTime() - 2 * 3_600_000 < now.getTime();
+        return r() < 0.5 && status !== "no_show" ? { guestConfirmedAt: ends(-1200) } : served ? { lastCallAt: ends(-120) } : {};
+      })(),
     });
   }
 

@@ -5,7 +5,6 @@ import { getCarte } from "./carte";
 import { getClients } from "./clients";
 import { getBilling, invoiceTotals } from "./billing";
 import { getEstablishment } from "./establishment";
-import { listReservations } from "./reservations";
 import { addDaysIso, parisParts } from "@/lib/menu/service";
 import { fmtQty, preorderNeeds, stockItems, suggestOrders } from "@/lib/stocks/engine";
 import { invoiceState } from "@/lib/billing/engine";
@@ -16,7 +15,7 @@ import type { Unit } from "@/lib/carte/types";
 
 /**
  * « À faire aujourd'hui » : tout ce que le gérant peut régler en un clic depuis l'accueil.
- * Chaque liste est calculée à partir des modules existants (stocks, réservations, facturation, avis, clôtures).
+ * Chaque liste est calculée à partir des modules existants (stocks, facturation, avis, clôtures).
  */
 
 export interface SupplierOrderTodo {
@@ -34,7 +33,6 @@ export interface SupplierOrderTodo {
 
 export interface TodayActions {
   orders: SupplierOrderTodo[];
-  reservations: { id: string; guestName: string; startsAt: string; partySize: number }[];
   invoices: { id: string; number: string; customer: string; dueDate: string | null; amountCents: number; reminders: number }[];
   reviews: { id: string; author: string; platform: string; rating: number; content: string; reply: string }[];
   closings: { date: string; zNumber: string; ttcCents: number }[];
@@ -87,14 +85,6 @@ export async function getOrderTodos(): Promise<SupplierOrderTodo[]> {
   });
 }
 
-export async function getPendingReservations(): Promise<TodayActions["reservations"]> {
-  const t = today();
-  return (await listReservations(t, addDaysIso(t, 7)))
-    .filter((r) => r.status === "en_attente")
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-    .map((r) => ({ id: r.id, guestName: r.guestName, startsAt: r.startsAt, partySize: r.partySize }));
-}
-
 export async function getUnansweredReviews(): Promise<TodayActions["reviews"]> {
   return (await getClients()).reviews
     .filter((r) => !r.reply)
@@ -117,6 +107,6 @@ export async function getBillingTodos(): Promise<Pick<TodayActions, "invoices" |
 }
 
 export async function getTodayActions(): Promise<TodayActions> {
-  const [orders, reservations, reviews, billing] = await Promise.all([getOrderTodos(), getPendingReservations(), getUnansweredReviews(), getBillingTodos()]);
-  return { orders, reservations, reviews, ...billing, ai: aiEnabled() };
+  const [orders, reviews, billing] = await Promise.all([getOrderTodos(), getUnansweredReviews(), getBillingTodos()]);
+  return { orders, reviews, ...billing, ai: aiEnabled() };
 }

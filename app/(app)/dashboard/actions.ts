@@ -6,7 +6,6 @@ import { assertRole } from "@/lib/auth/session";
 import { draftEmail, type Draft } from "@/lib/ai/draft";
 import { getOrderTodos } from "@/lib/data/today-actions";
 import { createPurchaseOrder, setPurchaseOrderStatus } from "@/lib/data/stocks";
-import { setReservationStatus } from "@/lib/data/reservations";
 import { remindInvoice, reconcileClosing } from "@/lib/data/billing";
 import { replyReview } from "@/lib/data/clients";
 import { triggerAutomation } from "@/lib/automations/run";
@@ -78,21 +77,6 @@ export async function sendSupplierOrdersAction(input: z.infer<typeof sendSchema>
 }
 
 const ids = z.array(z.string()).min(1).max(100);
-
-export async function confirmReservationsAction(list: string[]): Promise<ActionResult<number>> {
-  try {
-    const user = await assertRole("gerant", "manager");
-    let n = 0;
-    for (const id of ids.parse(list)) {
-      await setReservationStatus(id, "confirmee", user);
-      n++;
-    }
-    refresh();
-    return { ok: true, data: n };
-  } catch (e) {
-    return fail(e);
-  }
-}
 
 export async function remindInvoicesAction(list: string[]): Promise<ActionResult<number>> {
   try {

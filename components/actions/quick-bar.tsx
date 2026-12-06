@@ -14,7 +14,7 @@ import type { QuickTask, QuickTaskKind } from "@/lib/data/quick-tasks";
 import { formatCents } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  confirmReservationsAction, publishRepliesAction, quickTaskAction, reconcileClosingsAction, remindInvoicesAction,
+  publishRepliesAction, quickTaskAction, reconcileClosingsAction, remindInvoicesAction,
 } from "@/app/(app)/dashboard/actions";
 import { OrdersDialog } from "./orders-dialog";
 
@@ -22,7 +22,7 @@ import { OrdersDialog } from "./orders-dialog";
  * Bandeau d'actions en 1 clic affiché en haut d'une page : ce que la page peut régler tout de suite.
  * Ne s'affiche pas quand il n'y a rien à faire.
  */
-export type QuickData = Partial<Pick<TodayActions, "orders" | "reservations" | "reviews" | "invoices" | "closings">> & { ai?: boolean; tasks?: QuickTask[] };
+export type QuickData = Partial<Pick<TodayActions, "orders" | "reviews" | "invoices" | "closings">> & { ai?: boolean; tasks?: QuickTask[] };
 
 const TASK_LOOK: Record<QuickTaskKind, { icon: LucideIcon; tone: string }> = {
   "salle.fire": { icon: Send, tone: "text-cuisine bg-cuisine/15" },
@@ -40,7 +40,7 @@ const TASK_LOOK: Record<QuickTaskKind, { icon: LucideIcon; tone: string }> = {
   "auto.retry": { icon: RotateCcw, tone: "text-alert bg-alert/15" },
 };
 
-type Key = "orders" | "reservations" | "reviews" | "invoices" | "closings" | QuickTaskKind;
+type Key = "orders" | "reviews" | "invoices" | "closings" | QuickTaskKind;
 
 const plural = (n: number, s: string, p = `${s}s`) => `${n} ${n > 1 ? p : s}`;
 
@@ -57,12 +57,6 @@ export function QuickBar({ data, className }: { data: QuickData; className?: str
     title: `Commander chez ${plural(o.length, "fournisseur")}`,
     sub: `${plural(o.reduce((n, x) => n + x.lines.length, 0), "article")} · ${formatCents(o.reduce((n, x) => n + x.totalCents, 0))} HT · emails prêts`,
     cta: "Voir les emails", run: () => setOrdersOpen(true),
-  });
-  const r = data.reservations ?? [];
-  if (r.length) items.push({
-    key: "reservations", icon: CalendarCheck, tone: "text-salle bg-salle/15",
-    title: `Confirmer ${plural(r.length, "réservation")}`, sub: `${r.reduce((n, x) => n + x.partySize, 0)} couverts en attente`,
-    cta: "Confirmer tout", run: () => confirmReservationsAction(r.map((x) => x.id)),
   });
   const v = data.reviews ?? [];
   if (v.length) items.push({

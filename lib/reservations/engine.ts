@@ -42,6 +42,10 @@ export interface Reservation {
   cancelledAt: string | null;
   cancelReason?: string;
   reminderSentAt: string | null;
+  /** SMS « vous venez toujours ? » envoyé automatiquement ~2 h avant l'arrivée. */
+  lastCallAt?: string | null;
+  /** Le client a confirmé sa venue (lien reçu par SMS). */
+  guestConfirmedAt?: string | null;
   /** Commande ouverte en salle à l'installation. */
   orderId?: string | null;
   createdAt: string;

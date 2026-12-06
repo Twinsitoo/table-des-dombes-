@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
-  AlertTriangle, Baby, CalendarDays, ChevronLeft, ChevronRight, Clock, Code2, CreditCard, Footprints, Gift, ListOrdered, MessageSquare,
+  AlertTriangle, Baby, CalendarDays, ChevronLeft, ChevronRight, Clock, Code2, CreditCard, Footprints, Gift, ListOrdered, MessageSquare, MessageSquareText,
   MoreHorizontal, Pencil, Phone, Plus, Search, Sparkles, Users, Wifi, X,
 } from "lucide-react";
 import { GlassCard, KpiCard } from "@/components/glass";
@@ -321,7 +321,7 @@ function ReservationRow({ r, tableLabel, canEdit, settings, onEdit }: { r: Reser
         {r.children > 0 && <span className="inline-flex items-center text-xs text-muted-foreground"><Baby className="size-3" />{r.children}</span>}
       </span>
       <span className={cn("w-20 text-sm", tableLabel ? "font-medium" : "text-xs text-warn")}>{tableLabel ? `Table ${tableLabel}` : "Sans table"}</span>
-      <span className="flex w-28 flex-wrap gap-1">
+      <span className="flex w-32 flex-wrap gap-1">
         {r.allergies.map((a) => (
           <span key={a} className="rounded bg-alert/15 px-1 text-[11px] font-semibold text-alert" title={ALLERGEN_BY_CODE[a]?.fr}>{ALLERGEN_BY_CODE[a]?.short ?? a}</span>
         ))}
@@ -330,6 +330,11 @@ function ReservationRow({ r, tableLabel, canEdit, settings, onEdit }: { r: Reser
             <CreditCard className="size-3" />{r.cardHoldStatus === "enregistree" ? "CB" : r.cardHoldStatus === "debitee" ? "débitée" : "CB ?"}
           </span>
         )}
+        {r.guestConfirmedAt ? (
+          <span className="inline-flex items-center gap-0.5 rounded bg-ok/15 px-1 text-[11px] text-ok" title="Le client a confirmé sa venue par SMS"><MessageSquareText className="size-3" />Confirmé</span>
+        ) : r.lastCallAt && (r.status === "confirmee" || r.status === "en_attente") ? (
+          <span className="inline-flex items-center gap-0.5 rounded bg-salle/15 px-1 text-[11px] text-salle" title="SMS « vous venez toujours ? » envoyé, pas encore de réponse"><MessageSquareText className="size-3" />SMS envoyé</span>
+        ) : null}
       </span>
       <StatusBadge label={meta.label} tone={meta.tone} className="w-24 justify-center" />
       <span className="ml-auto flex items-center gap-1">

@@ -5,7 +5,7 @@
  */
 
 export type AutomationKey =
-  | "reservation.created" | "reservation.reminder" | "reservation.no_show" | "visit.thanks" | "review.negative"
+  | "reservation.created" | "reservation.reminder" | "reservation.last_call" | "reservation.no_show" | "visit.thanks" | "review.negative"
   | "specials.published" | "specials.expired" | "preorder.created" | "preorder.reminder" | "holiday_preorders.open"
   | "takeaway.created" | "takeaway.ready" | "stock.low" | "supplier.order" | "haccp.alert" | "supplier.price_increase"
   | "schedule.published" | "customer.birthday" | "customer.reactivation" | "menu.seasonal" | "invoice.overdue"
@@ -52,6 +52,12 @@ export const AUTOMATIONS: AutomationDef[] = [
     schedule: { label: "Tous les jours à 10 h", cron: "0 10 * * *" },
     trigger: "Réservations du lendemain", description: "Rappel la veille avec deux liens : confirmer ou annuler. Les réponses mettent à jour le plan de salle.",
     sample: { date: "2026-12-12", reservations: [{ reservationId: "…", guestName: "Marc Dupont", phone: "+33612345678", time: "20:00", partySize: 4, confirmUrl: "…", cancelUrl: "…" }] },
+  },
+  {
+    key: "reservation.last_call", num: 2, name: "SMS 2 h avant l’arrivée", group: "reservations", type: "schedule", env: "N8N_WEBHOOK_RESERVATION_LAST_CALL", channels: ["SMS"], defaultEnabled: true,
+    schedule: { label: "Toutes les 15 min, de 10 h à 21 h", cron: "*/15 10-21 * * *" },
+    trigger: "Arrivée dans moins de 2 h", description: "Les réservations sont confirmées d’office. 2 h avant l’arrivée, les clients qui n’ont pas confirmé reçoivent un SMS « vous venez toujours ? » ; une annulation libère la table toute seule.",
+    sample: { reservationId: "…", guestName: "Marc Dupont", phone: "+33612345678", time: "20h00", partySize: 4, sms: "Bonjour Marc, nous vous attendons ce soir à 20h00…", confirmUrl: "…", cancelUrl: "…" },
   },
   {
     key: "reservation.no_show", num: 3, name: "No-show", group: "reservations", type: "event", env: "N8N_WEBHOOK_RESERVATION_NO_SHOW", channels: ["Fiche client", "Stripe"], defaultEnabled: true,

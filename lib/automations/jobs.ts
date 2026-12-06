@@ -24,9 +24,11 @@ export async function scheduledPayload(key: AutomationKey, withData: boolean): P
   if (!withData && isSupabaseConfigured()) return base;
 
   switch (key) {
+    case "reservation.last_call":
+      return null; // envoi géré par runScheduled (sendLastCalls)
     case "reservation.reminder": {
       const { listReservations } = await import("@/lib/data/reservations");
-      const list = (await listReservations(tomorrow, tomorrow)).filter((r) => ["en_attente", "confirmee"].includes(r.status) && r.guestPhone);
+      const list = (await listReservations(tomorrow, tomorrow)).filter((r) => ["en_attente", "confirmee"].includes(r.status) && r.guestPhone && !r.guestConfirmedAt);
       if (!list.length) return null;
       const app = process.env.NEXT_PUBLIC_APP_URL ?? "";
       return { ...base, for: tomorrow, reservations: list.map((r) => ({ reservationId: r.id, guestName: r.guestName, phone: r.guestPhone, time: parisTime(r.startsAt), partySize: r.partySize, confirmUrl: `${app}/r/${r.confirmToken}?action=confirmer`, cancelUrl: `${app}/r/${r.confirmToken}?action=annuler` })) };
@@ -92,6 +94,11 @@ export async function scheduledPayload(key: AutomationKey, withData: boolean): P
 
 /** Exécute une tâche planifiée : calcule la charge utile puis déclenche l'automatisation. */
 export async function runScheduled(key: AutomationKey, opts: { withData: boolean; force?: boolean }): Promise<TriggerResult | { status: "nothing" }> {
+  if (key === "reservation.last_call") {
+    const { sendLastCalls } = await import("@/lib/data/reservations");
+    const sent = await sendLastCalls();
+    return sent ? { status: "success" } : { status: "nothing" };
+  }
   const payload = await scheduledPayload(key, opts.withData);
   if (!payload) return { status: "nothing" };
   return triggerAutomation(key, payload, { force: opts.force });

@@ -111,11 +111,13 @@ En-têtes : `Content-Type: application/json`, `X-Automation-Key`, `X-Signature` 
 
 **Retours entrants** : `POST /api/webhooks/n8n/<clé>`, signés de la même façon.
 
+**Réservations sans confirmation manuelle** : une réservation prise par téléphone ou à l'accueil est confirmée d'office. Environ 2 h avant l'arrivée, les clients qui n'ont pas encore confirmé reçoivent un SMS « vous venez toujours ? » avec deux liens, confirmer ou annuler. Une annulation libère la table toute seule. L'envoi est fait par `reservation.last_call` : planifiez dans n8n un appel `GET /api/cron/reservation.last_call` toutes les 15 min, avec l'en-tête `Authorization: Bearer $CRON_SECRET`. La vérification est aussi faite à chaque ouverture de l'application. Il faut appliquer la migration `20261206000000_sms_avant_arrivee.sql`.
+
 **Tâches planifiées** : rappels J-1, remerciements, stock bas, relances de factures, rapports de service et hebdomadaire, anniversaires (horaires dans le catalogue et `vercel.json`).
 
 | Clé | Déclencheur |
 | --- | --- |
-| `reservation.created` / `reservation.reminder` / `reservation.no_show` | réservations |
+| `reservation.created` / `reservation.reminder` / `reservation.last_call` / `reservation.no_show` | réservations |
 | `visit.thanks` / `review.negative` / `customer.birthday` / `customer.reactivation` | clients et avis |
 | `specials.published` / `specials.expired` / `menu.seasonal` | carte |
 | `takeaway.created` / `takeaway.ready` / `preorder.created` / `preorder.reminder` / `holiday_preorders.open` | vente à emporter |
