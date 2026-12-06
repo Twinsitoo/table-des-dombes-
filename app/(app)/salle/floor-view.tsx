@@ -17,6 +17,8 @@ import { TABLE_STATE_META } from "@/lib/salle/engine";
 import { formatCents } from "@/lib/format";
 import type { DiningTable, Room, TableShape, TableState } from "@/lib/salle/types";
 import { cn } from "@/lib/utils";
+import { useSession } from "@/lib/auth/session-context";
+import { LayoutGrid, List } from "lucide-react";
 import { openTableAction, saveLayoutAction, tableStateAction } from "./actions";
 import { seatAction } from "./accueil/actions";
 
@@ -80,6 +82,17 @@ export function FloorView({ rooms, tables, canEditLayout, waiting = [] }: { room
   const [editing, setEditing] = React.useState(false);
   const [opening, setOpening] = React.useState<DiningTable | null>(null);
   const [clearing, setClearing] = React.useState<DiningTable | null>(null);
+  const [view, setView] = React.useState<"plan" | "liste">("plan");
+  const [mine, setMine] = React.useState(false);
+  const me = useSession();
+  // Sur téléphone, la liste est plus lisible que le plan
+  React.useEffect(() => {
+    const mql = window.matchMedia("(max-width: 767px)");
+    const apply = () => setView(mql.matches ? "liste" : "plan");
+    apply();
+    mql.addEventListener("change", apply);
+    return () => mql.removeEventListener("change", apply);
+  }, []);
   const room = rooms.find((r) => r.id === roomId) ?? rooms[0];
 
   // Rafraîchit le plan toutes les 20 s (autres serveurs, cuisine)
@@ -106,7 +119,12 @@ export function FloorView({ rooms, tables, canEditLayout, waiting = [] }: { room
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="glass flex items-center justify-around rounded-2xl px-3 py-2.5 text-center text-sm sm:hidden">
+        <span><b className="block font-serif text-lg tabular">{covers}</b><span className="text-xs text-muted-foreground">couverts</span></span>
+        <span><b className="block font-serif text-lg tabular">{occupied.length}/{tables.length}</b><span className="text-xs text-muted-foreground">tables</span></span>
+        <span className={cn(bills && "text-emporter")}><b className="block font-serif text-lg tabular">{bills}</b><span className="text-xs text-muted-foreground">additions</span></span>
+      </div>
+      <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-4">
         <KpiCard label="Couverts en salle" value={covers} format={(v) => `${Math.round(v)} / ${capacity}`} icon={Users} accent="salle" />
         <KpiCard label="Tables occupées" value={occupied.length} format={(v) => `${Math.round(v)} / ${tables.length}`} icon={Armchair} accent="brand" />
         <KpiCard label="Additions demandées" value={bills} format={(v) => String(Math.round(v))} icon={Receipt} accent={bills ? "alert" : "ok"} />
@@ -132,13 +150,24 @@ export function FloorView({ rooms, tables, canEditLayout, waiting = [] }: { room
           })}
         </div>
         {!editing && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1">
+            <div className="glass inline-flex rounded-xl p-1" role="group" aria-label="Affichage">
+              <button onClick={() => setView("plan")} aria-pressed={view === "plan"} className={cn("inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium", view === "plan" ? "bg-salle/15 text-foreground" : "text-muted-foreground")}><LayoutGrid className="size-3.5" /> Plan</button>
+              <button onClick={() => setView("liste")} aria-pressed={view === "liste"} className={cn("inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium", view === "liste" ? "bg-salle/15 text-foreground" : "text-muted-foreground")}><List className="size-3.5" /> Liste</button>
+            </div>
+            {view === "liste" && (
+              <button onClick={() => setMine(!mine)} aria-pressed={mine} className={cn("glass rounded-xl px-3 py-2 text-xs font-medium", mine ? "text-brand" : "text-muted-foreground")}>Mes tables</button>
+            )}
+          </div>
+        )}
+        {!editing && view === "plan" && (
+          <div className="hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:flex">
             {(Object.keys(TABLE_STATE_META) as TableState[]).map((s) => (
               <span key={s} className="inline-flex items-center gap-1.5"><span className={cn("size-2 rounded-full", STATE_DOT[s])} />{TABLE_STATE_META[s].label}</span>
             ))}
           </div>
         )}
-        {canEditLayout && !editing && (
+        {canEditLayout && !editing && view === "plan" && (
           <Button variant="outline" size="sm" onClick={() => setEditing(true)}><Pencil /> Modifier le plan</Button>
         )}
       </div>
@@ -152,6 +181,13 @@ export function FloorView({ rooms, tables, canEditLayout, waiting = [] }: { room
             setEditing(false);
             router.refresh();
           }}
+        />
+      ) : view === "liste" ? (
+        <TableList
+          tables={tables.filter((t) => t.table.roomId === room.id && (!mine || t.order?.serverName === me.fullName))}
+          now={now}
+          onTable={onTable}
+          emptyLabel={mine ? "Aucune table ouverte à votre nom dans cette salle." : "Aucune table dans cette salle."}
         />
       ) : (
         <GlassCard padding="none" className="overflow-hidden">
@@ -168,6 +204,54 @@ export function FloorView({ rooms, tables, canEditLayout, waiting = [] }: { room
 
       {opening && <OpenTableDialog table={opening} waiting={waiting} onClose={() => setOpening(null)} />}
       {clearing && <ClearTableDialog table={clearing} onClose={() => setClearing(null)} />}
+    </div>
+  );
+}
+
+const LIST_ORDER: Record<TableState, number> = { addition: 0, commandee: 1, installee: 2, servie: 3, a_debarrasser: 4, reservee: 5, libre: 6 };
+
+/** Vue liste (mobile serveur) : tables triées par urgence, gros boutons tactiles. */
+function TableList({ tables, now, onTable, emptyLabel }: { tables: TableSummary[]; now: number; onTable: (t: TableSummary) => void; emptyLabel: string }) {
+  const sorted = [...tables].sort((a, b) => LIST_ORDER[a.state] - LIST_ORDER[b.state] || (a.order && b.order ? a.order.openedAt.localeCompare(b.order.openedAt) : 0) || a.table.label.localeCompare(b.table.label, "fr", { numeric: true }));
+  if (!sorted.length) return <GlassCard className="text-center text-sm text-muted-foreground">{emptyLabel}</GlassCard>;
+  return (
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      {sorted.map((t) => {
+        const since = t.order ? minutesSince(t.order.openedAt, now) : null;
+        return (
+          <motion.button
+            key={t.table.id}
+            layout
+            whileTap={{ scale: 0.97 }}
+            onClick={() => onTable(t)}
+            aria-label={`Table ${t.table.label}, ${TABLE_STATE_META[t.state].label}`}
+            className={cn("relative flex min-h-24 flex-col items-start gap-1 rounded-2xl border-2 p-3 text-left backdrop-blur-md", STATE_STYLE[t.state], t.state === "addition" && "animate-pulse")}
+          >
+            <span className="flex w-full items-center justify-between">
+              <span className="font-serif text-2xl leading-none font-semibold">{t.table.label}</span>
+              <span className="inline-flex items-center gap-1 text-xs"><span className={cn("size-2 rounded-full", STATE_DOT[t.state])} />{TABLE_STATE_META[t.state].label}</span>
+            </span>
+            {t.order ? (
+              <>
+                <span className="flex w-full items-center gap-1.5 text-sm"><Users className="size-3.5" />{t.order.covers}<span className="text-muted-foreground">·</span><span suppressHydrationWarning className={cn("tabular whitespace-nowrap", since! > 105 ? "font-semibold text-alert" : "text-muted-foreground")}>{fmtMin(since!)}</span></span>
+                <span className="font-medium tabular">{formatCents(t.order.totalCents)}</span>
+                <span className="flex flex-wrap gap-1 text-[11px]">
+                  {t.order.pending > 0 && <span className="rounded-full bg-cuisine px-1.5 font-bold text-black">{t.order.pending} à envoyer</span>}
+                  {t.order.ready && <span className="inline-flex items-center gap-0.5 rounded-full bg-ok px-1.5 font-bold text-black"><ChefHat className="size-3" /> prêt</span>}
+                  {t.order.allergies.length > 0 && <span className="inline-flex items-center gap-0.5 rounded-full bg-alert/20 px-1.5 text-alert"><AlertTriangle className="size-3" /> allergies</span>}
+                  {t.order.serverName && <span className="text-muted-foreground">{t.order.serverName.split(" ")[0]}</span>}
+                </span>
+              </>
+            ) : t.joined ? (
+              <span className="text-xs text-muted-foreground">avec la table {t.joined.label}</span>
+            ) : t.booking && t.state !== "a_debarrasser" ? (
+              <span className="text-xs text-cave">{t.booking.time} · {t.booking.guestName} ({t.booking.partySize})</span>
+            ) : (
+              <span className="text-xs text-muted-foreground">{t.state === "a_debarrasser" ? "à débarrasser" : `${t.table.seats} places`}</span>
+            )}
+          </motion.button>
+        );
+      })}
     </div>
   );
 }
@@ -217,7 +301,7 @@ function TableTile({ room, summary, now, onClick }: { room: Room; summary: Table
       {order ? (
         <>
           <span className="flex items-center gap-1 text-[11px] leading-none text-muted-foreground"><Users className="size-3" />{order.covers}</span>
-          <span className={cn("text-[11px] leading-none tabular", long ? "font-semibold text-alert" : "text-muted-foreground")}>{fmtMin(since)}</span>
+          <span suppressHydrationWarning className={cn("text-[11px] leading-none tabular", long ? "font-semibold text-alert" : "text-muted-foreground")}>{fmtMin(since)}</span>
           {order.pending > 0 && <span className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-cuisine text-[10px] font-bold text-black" title="Lignes non envoyées en cuisine">{order.pending}</span>}
           {order.ready && <span className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full bg-ok text-black" title="Plats prêts au passe"><ChefHat className="size-3" /></span>}
           {order.allergies.length > 0 && <AlertTriangle className="absolute -top-1.5 -left-1.5 size-4 rounded-full bg-background text-alert" aria-label="Allergies signalées" />}

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Sidebar, SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_WIDTH } from "./sidebar";
 import { Topbar } from "./topbar";
+import { MobileTabbar } from "./mobile-tabbar";
 
 const STORAGE_KEY = "ltd:sidebar-collapsed";
 
@@ -39,7 +40,7 @@ export function AppShell({ children, alertCount }: { children: React.ReactNode; 
         initial={false}
         animate={{ "--sidebar-offset": `${offset}px` } as Record<string, string>}
         transition={{ type: "spring", stiffness: 320, damping: 34 }}
-        className="px-3 pb-10 lg:pr-4 lg:pl-[var(--sidebar-offset)]"
+        className="px-3 pb-28 lg:pr-4 lg:pb-10 lg:pl-[var(--sidebar-offset)]"
         style={{ "--sidebar-offset": `${offset}px` } as React.CSSProperties}
       >
         <Topbar alertCount={alertCount} />
@@ -56,6 +57,7 @@ export function AppShell({ children, alertCount }: { children: React.ReactNode; 
           </motion.main>
         </AnimatePresence>
       </motion.div>
+      <MobileTabbar />
     </div>
   );
 }
