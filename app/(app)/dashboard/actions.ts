@@ -15,7 +15,11 @@ import type { Role } from "@/lib/auth/roles";
 import type { QuickTaskKind } from "@/lib/data/quick-tasks";
 import { fireCourse, markServed, setTableState } from "@/lib/data/salle";
 import { takeawayStep, updatePreorder } from "@/lib/data/emporter";
-import { setItem86, setWeeklySpecialStatus } from "@/lib/data/carte";
+import { getCarte, setItem86, setWeeklySpecialStatus } from "@/lib/data/carte";
+import { getCave, updateOpenBottle } from "@/lib/data/cave";
+import { publishWeek, setAbsenceStatus } from "@/lib/data/personnel";
+import { getAutomations } from "@/lib/automations/run";
+import { getEstablishment } from "@/lib/data/establishment";
 
 export type ActionResult<T = string> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -135,6 +139,11 @@ const TASK_ROLES: Record<QuickTaskKind, Role[]> = {
   "precommande.confirm": ["gerant", "manager", "chef"],
   "carte.publish": ["gerant", "manager", "chef"],
   "carte.restore": ["gerant", "manager", "chef"],
+  "cave.reorder": ["gerant", "manager", "chef"],
+  "cave.close": ["gerant", "manager", "chef"],
+  "equipe.absences": ["gerant", "manager"],
+  "equipe.publish": ["gerant", "manager"],
+  "auto.retry": ["gerant"],
 };
 
 /** Exécute une tâche « en 1 clic » sur tous les éléments concernés. */
@@ -143,7 +152,9 @@ export async function quickTaskAction(kind: QuickTaskKind, list: string[]): Prom
     const k = z.enum(Object.keys(TASK_ROLES) as [QuickTaskKind, ...QuickTaskKind[]]).parse(kind);
     const user = await assertRole(...TASK_ROLES[k]);
     const targets = ids.parse(list);
-    for (const id of targets) {
+    if (k === "cave.reorder") await reorderWines(targets);
+    else if (k === "auto.retry") await retryAutomations(targets);
+    else for (const id of targets) {
       if (k === "salle.fire") await fireCourse(id, "all", user);
       else if (k === "salle.served") await markServed(id, "all");
       else if (k === "salle.reset") await setTableState(id, "libre");
@@ -151,11 +162,48 @@ export async function quickTaskAction(kind: QuickTaskKind, list: string[]): Prom
       else if (k === "emporter.ready") await takeawayStep(id, "prete", user);
       else if (k === "precommande.confirm") await updatePreorder(id, { status: "confirmee" });
       else if (k === "carte.publish") await setWeeklySpecialStatus(id, "publiee");
-      else await setItem86(id, false);
+      else if (k === "carte.restore") await setItem86(id, false);
+      else if (k === "cave.close") await updateOpenBottle(id, { close: true });
+      else if (k === "equipe.absences") await setAbsenceStatus(id, "validee", user);
+      else if (k === "equipe.publish") await publishWeek(id);
     }
-    for (const p of ["/salle", "/emporter", "/carte", "/dashboard"]) revalidatePath(p, "layout");
+    for (const p of ["/salle", "/emporter", "/carte", "/cave", "/personnel", "/automatisations", "/dashboard"]) revalidatePath(p, "layout");
     return { ok: true, data: targets.length };
   } catch (e) {
     return fail(e);
+  }
+}
+
+/** Réassort de la cave : un email de commande par fournisseur (via n8n), quantité = remonter à 2 × le seuil. */
+async function reorderWines(wineIds: string[]) {
+  const [{ wines }, carte, est] = await Promise.all([getCave(), getCarte(), getEstablishment()]);
+  const list = wines.filter((w) => wineIds.includes(w.id) && w.supplierId);
+  const bySupplier = new Map<string, typeof list>();
+  for (const w of list) bySupplier.set(w.supplierId!, [...(bySupplier.get(w.supplierId!) ?? []), w]);
+  for (const [supplierId, ws] of bySupplier) {
+    const sup = carte.suppliers.find((x) => x.id === supplierId);
+    const lines = ws.map((w) => ({ label: [w.name, w.vintage].filter(Boolean).join(" "), quantity: Math.max(1, w.minStock * 2 - w.stock) }));
+    const totalCents = ws.reduce((n, w, i) => n + w.purchasePriceCents * lines[i].quantity, 0);
+    const restaurant = est.name || "La Table des Dombes";
+    await triggerAutomation("supplier.order", {
+      supplier: sup?.name ?? "", to: sup?.email ?? null, subject: `Réassort cave — ${restaurant}`, draftedBy: "modele", totalCents,
+      body: `Bonjour${sup?.contactName ? " " + sup.contactName.split(" ")[0] : ""},
+
+Pourriez-vous nous livrer lors de votre prochain passage :
+
+${lines.map((l) => `- ${l.label} : ${l.quantity} bouteille${l.quantity > 1 ? "s" : ""}`).join("\n")}
+
+Merci et bonne journée,
+Laurent Mercier — ${restaurant}`,
+      lines: lines.map((l) => ({ label: l.label, quantity: String(l.quantity) })), wineIds: ws.map((w) => w.id),
+    });
+  }
+}
+
+/** Relance des envois n8n en échec, avec la même charge utile. */
+async function retryAutomations(logIds: string[]) {
+  const { logs } = await getAutomations();
+  for (const l of logs.filter((x) => logIds.includes(x.id))) {
+    await triggerAutomation(l.key, { ...(l.payload ?? {}), retryOf: l.id }, { force: true });
   }
 }

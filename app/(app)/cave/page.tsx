@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/data/page-header";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getCaveTasks } from "@/lib/data/quick-tasks";
 import { requireUser } from "@/lib/auth/session";
 import { getCave } from "@/lib/data/cave";
 import { getCarte } from "@/lib/data/carte";
@@ -20,6 +22,7 @@ export default async function CavePage() {
         title="Cave"
         description="Vins, boissons, verres ouverts et réassort."
       />
+      <QuickBar data={{ tasks: user.role === "serveur" ? [] : await getCaveTasks() }} />
       <CaveView
         wines={cave.wines}
         movements={cave.movements}

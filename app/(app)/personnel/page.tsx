@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/data/page-header";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getEquipeTasks } from "@/lib/data/quick-tasks";
 import { requireUser } from "@/lib/auth/session";
 import { canSeeFinancials } from "@/lib/auth/roles";
 import { demoPins, getPersonnel } from "@/lib/data/personnel";
@@ -38,6 +40,7 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
         title="Équipe"
         description="Planning, pointage, absences et préparation de la paie."
       />
+      <QuickBar data={{ tasks: user.role === "gerant" || user.role === "manager" ? await getEquipeTasks() : [] }} />
       <PersonnelView
         initialTab={TABS.includes(sp.onglet as PersonnelTab) ? (sp.onglet as PersonnelTab) : "planning"}
         role={user.role}

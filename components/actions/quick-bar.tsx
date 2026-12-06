@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
-  BellRing, CalendarCheck, Check, FileWarning, Loader2, Megaphone, MessageSquareQuote, Receipt, RotateCcw, Scale, Send, ShoppingBag, Sparkles, Truck,
+  BellRing, CalendarCheck, GlassWater, Wine, Check, FileWarning, Loader2, Megaphone, MessageSquareQuote, Receipt, RotateCcw, Scale, Send, ShoppingBag, Sparkles, Truck,
   UtensilsCrossed, Zap, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,11 @@ const TASK_LOOK: Record<QuickTaskKind, { icon: LucideIcon; tone: string }> = {
   "precommande.confirm": { icon: Scale, tone: "text-brand bg-brand/15" },
   "carte.publish": { icon: Megaphone, tone: "text-brand bg-brand/15" },
   "carte.restore": { icon: RotateCcw, tone: "text-cuisine bg-cuisine/15" },
+  "cave.reorder": { icon: Wine, tone: "text-cave bg-cave/15" },
+  "cave.close": { icon: GlassWater, tone: "text-brand bg-brand/15" },
+  "equipe.absences": { icon: CalendarCheck, tone: "text-salle bg-salle/15" },
+  "equipe.publish": { icon: Megaphone, tone: "text-brand bg-brand/15" },
+  "auto.retry": { icon: RotateCcw, tone: "text-alert bg-alert/15" },
 };
 
 type Key = "orders" | "reservations" | "reviews" | "invoices" | "closings" | QuickTaskKind;

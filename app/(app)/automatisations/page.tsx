@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/data/page-header";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getAutomationTasks } from "@/lib/data/quick-tasks";
 import { requireUser } from "@/lib/auth/session";
 import { getAutomations } from "@/lib/automations/run";
 import { AutomationsView, type AutoTab } from "./automations-view";
@@ -19,6 +21,7 @@ export default async function AutomatisationsPage({ searchParams }: { searchPara
         title="Automatisations"
         description="Emails, SMS et rapports envoyés automatiquement."
       />
+      <QuickBar data={{ tasks: await getAutomationTasks() }} />
       <AutomationsView initialTab={TABS.includes(sp.onglet as AutoTab) ? (sp.onglet as AutoTab) : "liste"} {...data} />
     </>
   );
