@@ -22,7 +22,7 @@ const nowIso = () => new Date().toISOString();
 
 // ================================================================== Réglages
 export async function getReservationSettings(): Promise<ReservationSettings> {
-  if (!isSupabaseConfigured()) return DEFAULT_RESERVATION_SETTINGS;
+  if (!isSupabaseConfigured()) return (demoDb() as { reservationSettings?: ReservationSettings }).reservationSettings ?? DEFAULT_RESERVATION_SETTINGS;
   const db = await sb();
   const { data } = await db.from("restaurants").select("settings").limit(1).maybeSingle();
   const s = (data?.settings ?? {}) as any;
@@ -30,6 +30,9 @@ export async function getReservationSettings(): Promise<ReservationSettings> {
   return {
     ...DEFAULT_RESERVATION_SETTINGS,
     durationMinutes: Number(s.default_table_duration_minutes ?? 105),
+    onlineLeadMinutes: Number(s.online_lead_minutes ?? DEFAULT_RESERVATION_SETTINGS.onlineLeadMinutes),
+    onlineHorizonDays: Number(s.online_horizon_days ?? DEFAULT_RESERVATION_SETTINGS.onlineHorizonDays),
+    onlineMaxParty: Number(s.online_max_party ?? DEFAULT_RESERVATION_SETTINGS.onlineMaxParty),
     noShow: {
       enabled: Boolean(ns.enabled ?? false),
       minPartySize: Number(ns.min_party_size ?? 8),

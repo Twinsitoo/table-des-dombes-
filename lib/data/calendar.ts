@@ -1,4 +1,5 @@
 import "server-only";
+import { demoDb } from "./demo-store";
 import { cache } from "react";
 import { isSupabaseConfigured } from "@/lib/auth/session";
 import { SEED_CALENDAR } from "@/lib/seed/calendar-data";
@@ -12,7 +13,7 @@ import type { ServiceCalendar } from "@/lib/menu/service";
  * ces données ne sont pas sensibles.
  */
 export const getServiceCalendar = cache(async (): Promise<ServiceCalendar> => {
-  if (!isSupabaseConfigured()) return SEED_CALENDAR;
+  if (!isSupabaseConfigured()) return (demoDb() as { calendar?: ServiceCalendar }).calendar ?? SEED_CALENDAR;
   const { createAdminClient } = await import("@/lib/supabase/server");
   const db = createAdminClient();
   const [periods, closures, holidays] = await Promise.all([

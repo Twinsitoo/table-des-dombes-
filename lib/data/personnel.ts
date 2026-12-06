@@ -437,3 +437,14 @@ export async function publishWeek(monday: string) {
   fireAutomation("schedule.published", { week: monday, publishedAt: new Date().toISOString(), planningUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/personnel?onglet=planning` });
   return res;
 }
+
+/** Paramètres > utilisateurs (démo) : définit ou retire le code PIN d'un salarié. */
+export async function setDemoPin(employeeId: string, pin: string | null) {
+  const p = demoPersonnel();
+  const e = p.employees.find((x) => x.id === employeeId);
+  if (!e) throw new Error("Salarié introuvable.");
+  if (pin && Object.entries(p.pins).some(([k, v]) => v === pin && k !== employeeId)) throw new Error("Ce code PIN est déjà utilisé.");
+  if (pin) p.pins[employeeId] = pin;
+  else delete p.pins[employeeId];
+  e.hasPin = !!pin;
+}

@@ -25,7 +25,7 @@ const nowIso = () => new Date().toISOString();
 
 // ================================================================== Réglages
 export async function getPreorderSettings(): Promise<PreorderSettings> {
-  if (!isSupabaseConfigured()) return DEFAULT_PREORDER_SETTINGS;
+  if (!isSupabaseConfigured()) return (demoDb() as { preorderSettings?: PreorderSettings }).preorderSettings ?? DEFAULT_PREORDER_SETTINGS;
   const db = await sb();
   const { data } = await db.from("restaurants").select("settings").limit(1).maybeSingle();
   const s = (data?.settings ?? {}) as any;
