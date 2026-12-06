@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { assertRole } from "@/lib/auth/session";
 import { draftEmail, type Draft } from "@/lib/ai/draft";
-import { getTodayActions } from "@/lib/data/today-actions";
+import { getOrderTodos } from "@/lib/data/today-actions";
 import { createPurchaseOrder, setPurchaseOrderStatus } from "@/lib/data/stocks";
 import { setReservationStatus } from "@/lib/data/reservations";
 import { remindInvoice, reconcileClosing } from "@/lib/data/billing";
@@ -24,7 +24,7 @@ function refresh() {
 export async function draftSupplierEmailAction(supplierId: string): Promise<ActionResult<Draft>> {
   try {
     await assertRole("gerant", "manager", "chef");
-    const todo = (await getTodayActions()).orders.find((o) => o.supplierId === z.string().parse(supplierId));
+    const todo = (await getOrderTodos()).find((o) => o.supplierId === z.string().parse(supplierId));
     if (!todo) throw new Error("Plus rien à commander chez ce fournisseur.");
     const instruction = `Rédige l'email de commande au fournisseur « ${todo.supplierName} »${todo.contactName ? ` (contact : ${todo.contactName})` : ""}.
 Livraison souhaitée : ${todo.expectedOn ? formatDate(todo.expectedOn) : "prochaine tournée"}.
@@ -45,7 +45,7 @@ export async function sendSupplierOrdersAction(input: z.infer<typeof sendSchema>
   try {
     const user = await assertRole("gerant", "manager", "chef");
     const emails = sendSchema.parse(input);
-    const todos = (await getTodayActions()).orders;
+    const todos = (await getOrderTodos());
     let sent = 0;
     for (const m of emails) {
       const todo = todos.find((o) => o.supplierId === m.supplierId);

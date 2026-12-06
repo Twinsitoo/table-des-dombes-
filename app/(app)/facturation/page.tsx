@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/data/page-header";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getBillingTodos } from "@/lib/data/today-actions";
 import { requireUser } from "@/lib/auth/session";
 import { getBilling } from "@/lib/data/billing";
 import { getEstablishment, missingLegalFields } from "@/lib/data/establishment";
@@ -12,7 +14,7 @@ export const dynamic = "force-dynamic";
 const TABS: BillingTab[] = ["factures", "fournisseurs", "clotures", "tva", "export"];
 
 export default async function FacturationPage({ searchParams }: { searchParams: Promise<{ onglet?: string }> }) {
-  await requireUser("facturation");
+  const user = await requireUser("facturation");
   const sp = await searchParams;
   const [data, est, clients] = await Promise.all([getBilling(), getEstablishment(), getClients()]);
   const customers = clients.customers
@@ -26,6 +28,7 @@ export default async function FacturationPage({ searchParams }: { searchParams: 
         title="Facturation"
         description="Factures, fournisseurs, clôtures de caisse et TVA."
       />
+      {user.role === "gerant" && <QuickBar data={await getBillingTodos()} />}
       <FacturationView
         initialTab={TABS.includes(sp.onglet as BillingTab) ? (sp.onglet as BillingTab) : "factures"}
         today={parisParts(new Date()).date}

@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/data/page-header";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getUnansweredReviews } from "@/lib/data/today-actions";
 import { requireUser } from "@/lib/auth/session";
 import { canSeeFinancials } from "@/lib/auth/roles";
 import { getClients } from "@/lib/data/clients";
@@ -21,6 +23,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         title="Clients & avis"
         description="Fichier clients, fidélité, cartes cadeaux et avis en ligne."
       />
+      <QuickBar data={["gerant","manager"].includes(user.role) ? { reviews: await getUnansweredReviews() } : {}} />
       <ClientsView
         initialTab={TABS.includes(sp.onglet as ClientsTab) ? (sp.onglet as ClientsTab) : "fiches"}
         initialClientId={sp.client ?? null}

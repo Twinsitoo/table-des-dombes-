@@ -63,17 +63,15 @@ ${signer} — ${restaurant}`,
   };
 }
 
-export async function getTodayActions(): Promise<TodayActions> {
-  const today = parisParts(new Date()).date;
-  const [stocks, preorders, carte, clients, billing, est, resas] = await Promise.all([
-    getStocks(), getPreorders(), getCarte(), getClients(), getBilling(), getEstablishment(), listReservations(today, addDaysIso(today, 7)),
-  ]);
+const today = () => parisParts(new Date()).date;
 
-  // Commandes fournisseurs proposées (seuils + précommandes au kilo)
-  const items = stockItems(stocks.carte);
-  const suggestions = suggestOrders(items, stocks.carte.suppliers, preorderNeeds(carte, preorders, today), stocks.orders, today);
+/** Commandes fournisseurs proposées (seuils + précommandes au kilo), avec l’email prêt à l’envoi. */
+export async function getOrderTodos(): Promise<SupplierOrderTodo[]> {
+  const t = today();
+  const [stocks, preorders, carte, est] = await Promise.all([getStocks(), getPreorders(), getCarte(), getEstablishment()]);
+  const suggestions = suggestOrders(stockItems(stocks.carte), stocks.carte.suppliers, preorderNeeds(carte, preorders, t), stocks.orders, t);
   const restaurant = est.name || "La Table des Dombes";
-  const orders: SupplierOrderTodo[] = suggestions.map((s) => {
+  return suggestions.map((s) => {
     const sup = stocks.carte.suppliers.find((x) => x.id === s.supplierId);
     const base = {
       supplierId: s.supplierId,
@@ -87,24 +85,38 @@ export async function getTodayActions(): Promise<TodayActions> {
     };
     return { ...base, draft: supplierTemplate(base, restaurant, "Laurent Mercier") };
   });
+}
 
+export async function getPendingReservations(): Promise<TodayActions["reservations"]> {
+  const t = today();
+  return (await listReservations(t, addDaysIso(t, 7)))
+    .filter((r) => r.status === "en_attente")
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    .map((r) => ({ id: r.id, guestName: r.guestName, startsAt: r.startsAt, partySize: r.partySize }));
+}
+
+export async function getUnansweredReviews(): Promise<TodayActions["reviews"]> {
+  return (await getClients()).reviews
+    .filter((r) => !r.reply)
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+    .slice(0, 8)
+    .map((r) => ({ id: r.id, author: r.authorName, platform: PLATFORM_META[r.platform].label, rating: r.rating, content: r.content, reply: r.suggestedReply || suggestReply(r) }));
+}
+
+export async function getBillingTodos(): Promise<Pick<TodayActions, "invoices" | "closings">> {
+  const t = today();
+  const billing = await getBilling();
   return {
-    orders,
-    reservations: resas
-      .filter((r) => r.status === "en_attente")
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-      .map((r) => ({ id: r.id, guestName: r.guestName, startsAt: r.startsAt, partySize: r.partySize })),
     invoices: billing.invoices
-      .filter((i) => invoiceState(i, today) === "en_retard" && !i.reminders.some((r) => r.startsWith(today)))
+      .filter((i) => invoiceState(i, t) === "en_retard" && !i.reminders.some((r) => r.startsWith(t)))
       .map((i) => ({ id: i.id, number: i.number ?? "", customer: i.billTo.company || i.billTo.name, dueDate: i.dueDate, amountCents: invoiceTotals(i.lines).ttcCents, reminders: i.reminders.length })),
-    reviews: clients.reviews
-      .filter((r) => !r.reply)
-      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-      .slice(0, 8)
-      .map((r) => ({ id: r.id, author: r.authorName, platform: PLATFORM_META[r.platform].label, rating: r.rating, content: r.content, reply: r.suggestedReply || suggestReply(r) })),
     closings: billing.closings
-      .filter((c) => !c.reconciled && c.diffCents === 0 && c.date < today && c.date >= addDaysIso(today, -14))
+      .filter((c) => !c.reconciled && c.diffCents === 0 && c.date < t && c.date >= addDaysIso(t, -14))
       .map((c) => ({ date: c.date, zNumber: c.zNumber, ttcCents: c.ttcCents })),
-    ai: aiEnabled(),
   };
+}
+
+export async function getTodayActions(): Promise<TodayActions> {
+  const [orders, reservations, reviews, billing] = await Promise.all([getOrderTodos(), getPendingReservations(), getUnansweredReviews(), getBillingTodos()]);
+  return { orders, reservations, reviews, ...billing, ai: aiEnabled() };
 }

@@ -2,10 +2,10 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import {
-  AlertTriangle, ClipboardCheck, ClipboardList, Euro, PackageCheck, PackageMinus, Save, Trash2, TrendingDown, TrendingUp, Truck, Users, Warehouse,
+  AlertTriangle, ChevronDown, ClipboardCheck, ClipboardList, Euro, PackageCheck, PackageMinus, Save, Trash2, TrendingDown, TrendingUp, Truck, Users, Warehouse,
 } from "lucide-react";
 import { GlassCard, GlassCardHeader, KpiCard } from "@/components/glass";
 import { DataTable, type Column } from "@/components/data/data-table";
@@ -174,22 +174,7 @@ function StockTab({ items, suppliers, prices, showCosts, dlc, role }: StocksView
 
   return (
     <div className="space-y-5">
-      {dlc.length > 0 && (
-        <GlassCard className="border-alert/40">
-          <GlassCardHeader title="DLC proches ou dépassées" description="Lots reçus ces 10 derniers jours : à utiliser en priorité ou à déclarer en perte" icon={AlertTriangle} accent="alert" />
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {dlc.slice(0, 8).map((l, i) => {
-              const past = l.dlc < new Date().toISOString().slice(0, 10);
-              return (
-                <li key={`${l.itemId}-${i}`} className="flex items-center justify-between gap-2 rounded-xl border border-glass-border bg-glass px-3 py-2 text-sm">
-                  <span className="min-w-0 truncate">{l.label} <span className="text-xs text-muted-foreground">· lot {l.lot ?? "—"}</span></span>
-                  <span className={cn("shrink-0 text-xs font-medium", past ? "text-alert" : "text-warn")}>{past ? "DLC dépassée" : "DLC"} {formatDate(l.dlc)}</span>
-                </li>
-              );
-            })}
-          </ul>
-        </GlassCard>
-      )}
+      {dlc.length > 0 && <DlcStrip dlc={dlc} />}
       <GlassCard padding="none" className="overflow-hidden">
         <DataTable
           data={rows}
@@ -532,5 +517,33 @@ function CountSheet({ inventory, showCosts, canValidate }: { inventory: Inventor
         )}
       </div>
     </GlassCard>
+  );
+}
+
+/** Lots à DLC proche : une ligne discrète, dépliable. */
+function DlcStrip({ dlc }: { dlc: StocksViewProps["dlc"] }) {
+  const [open, setOpen] = React.useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+  const past = dlc.filter((l) => l.dlc < today).length;
+  return (
+    <div className="glass overflow-hidden rounded-2xl">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm">
+        <span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-warn opacity-60" /><span className="relative inline-flex size-2.5 rounded-full bg-warn" /></span>
+        <span className="flex-1"><span className="font-medium">{dlc.length} lot{dlc.length > 1 ? "s" : ""} à utiliser en priorité</span>{past > 0 && <span className="text-alert"> · {past} DLC dépassée{past > 1 ? "s" : ""}</span>}</span>
+        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.ul initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="grid gap-2 overflow-hidden px-4 sm:grid-cols-2">
+            {dlc.slice(0, 10).map((l, i) => (
+              <li key={`${l.itemId}-${i}`} className={cn("flex items-center justify-between gap-2 rounded-xl bg-background/30 px-3 py-2 text-sm", i >= dlc.slice(0, 10).length - 2 && "mb-3")}>
+                <span className="min-w-0 truncate">{l.label}</span>
+                <span className={cn("shrink-0 text-xs font-medium", l.dlc < today ? "text-alert" : "text-warn")}>{formatDate(l.dlc)}</span>
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

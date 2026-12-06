@@ -1,4 +1,7 @@
 import { PageHeader } from "@/components/data/page-header";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getOrderTodos } from "@/lib/data/today-actions";
+import { aiEnabled } from "@/lib/ai/draft";
 import { requireUser } from "@/lib/auth/session";
 import { getStocks } from "@/lib/data/stocks";
 import { getPreorders } from "@/lib/data/emporter";
@@ -29,6 +32,7 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
         title="Stocks & fournisseurs"
         description="Niveaux, commandes, réceptions et inventaires."
       />
+      <QuickBar data={["gerant","manager","chef"].includes(user.role) ? { orders: await getOrderTodos(), ai: aiEnabled() } : {}} />
       <StocksView
         initialTab={TABS.includes(onglet as StocksTab) ? (onglet as StocksTab) : user.role === "commis" ? "receptions" : "stock"}
         role={user.role}

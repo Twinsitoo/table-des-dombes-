@@ -1,4 +1,6 @@
 import { requireUser } from "@/lib/auth/session";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getPendingReservations } from "@/lib/data/today-actions";
 import { PageHeader } from "@/components/data/page-header";
 import { getServiceCalendar } from "@/lib/data/calendar";
 import { getFloor } from "@/lib/data/salle";
@@ -34,6 +36,7 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
         title="Réservations"
         description="Le service du jour, le calendrier et la liste d’attente."
       />
+      <QuickBar data={["gerant","manager"].includes(user.role) ? { reservations: await getPendingReservations() } : {}} />
       <ReservationsView
         date={date}
         today={today}

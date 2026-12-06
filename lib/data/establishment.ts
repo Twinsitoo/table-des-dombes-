@@ -57,7 +57,11 @@ async function sb() {
 export async function getEstablishment(): Promise<Establishment> {
   if (!isSupabaseConfigured()) {
     const db = demoDb() as ReturnType<typeof demoDb> & { establishment?: Establishment };
-    db.establishment ??= { ...DEFAULT_ESTABLISHMENT };
+    // Démo : identité fictive (numéros factices) pour que les factures s’affichent complètes
+    db.establishment ??= {
+      ...DEFAULT_ESTABLISHMENT, legalName: "SARL La Table des Dombes (démo)", shareCapital: "10 000 €", siret: "000 000 000 00000", vatNumber: "FR00000000000",
+      rcs: "RCS Bourg-en-Bresse (démo)", address: "Adresse de démonstration", postalCode: "01330", city: "Villars-les-Dombes",
+    };
     return { ...db.establishment };
   }
   const db = await sb();
