@@ -4,13 +4,17 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { CalendarCheck, Check, FileWarning, Loader2, MessageSquareQuote, Receipt, Truck, Zap, type LucideIcon } from "lucide-react";
+import {
+  BellRing, CalendarCheck, Check, FileWarning, Loader2, Megaphone, MessageSquareQuote, Receipt, RotateCcw, Scale, Send, ShoppingBag, Sparkles, Truck,
+  UtensilsCrossed, Zap, type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { TodayActions } from "@/lib/data/today-actions";
+import type { QuickTask, QuickTaskKind } from "@/lib/data/quick-tasks";
 import { formatCents } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
-  confirmReservationsAction, publishRepliesAction, reconcileClosingsAction, remindInvoicesAction,
+  confirmReservationsAction, publishRepliesAction, quickTaskAction, reconcileClosingsAction, remindInvoicesAction,
 } from "@/app/(app)/dashboard/actions";
 import { OrdersDialog } from "./orders-dialog";
 
@@ -18,9 +22,20 @@ import { OrdersDialog } from "./orders-dialog";
  * Bandeau d'actions en 1 clic affiché en haut d'une page : ce que la page peut régler tout de suite.
  * Ne s'affiche pas quand il n'y a rien à faire.
  */
-export type QuickData = Partial<Pick<TodayActions, "orders" | "reservations" | "reviews" | "invoices" | "closings">> & { ai?: boolean };
+export type QuickData = Partial<Pick<TodayActions, "orders" | "reservations" | "reviews" | "invoices" | "closings">> & { ai?: boolean; tasks?: QuickTask[] };
 
-type Key = "orders" | "reservations" | "reviews" | "invoices" | "closings";
+const TASK_LOOK: Record<QuickTaskKind, { icon: LucideIcon; tone: string }> = {
+  "salle.fire": { icon: Send, tone: "text-cuisine bg-cuisine/15" },
+  "salle.served": { icon: UtensilsCrossed, tone: "text-salle bg-salle/15" },
+  "salle.reset": { icon: Sparkles, tone: "text-ok bg-ok/15" },
+  "emporter.accept": { icon: ShoppingBag, tone: "text-emporter bg-emporter/15" },
+  "emporter.ready": { icon: BellRing, tone: "text-ok bg-ok/15" },
+  "precommande.confirm": { icon: Scale, tone: "text-brand bg-brand/15" },
+  "carte.publish": { icon: Megaphone, tone: "text-brand bg-brand/15" },
+  "carte.restore": { icon: RotateCcw, tone: "text-cuisine bg-cuisine/15" },
+};
+
+type Key = "orders" | "reservations" | "reviews" | "invoices" | "closings" | QuickTaskKind;
 
 const plural = (n: number, s: string, p = `${s}s`) => `${n} ${n > 1 ? p : s}`;
 
@@ -63,6 +78,8 @@ export function QuickBar({ data, className }: { data: QuickData; className?: str
     cta: "Valider", run: () => reconcileClosingsAction(c.map((x) => x.date)),
   });
 
+  for (const t of data.tasks ?? []) items.push({ key: t.kind, ...TASK_LOOK[t.kind], title: t.title, sub: t.sub, cta: t.cta, run: () => quickTaskAction(t.kind, t.ids) });
+
   const markDone = React.useCallback((k: Key) => {
     setDone((s) => new Set(s).add(k));
     setTimeout(() => router.refresh(), 1800);
@@ -96,7 +113,7 @@ export function QuickBar({ data, className }: { data: QuickData; className?: str
             const Icon = it.icon;
             return (
               <motion.div key={it.key} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-background/30 p-2.5 sm:min-w-[260px]">
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-background/30 p-2.5 sm:min-w-[280px]">
                 <AnimatePresence mode="wait" initial={false}>
                   {isDone ? (
                     <motion.span key="ok" initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 420, damping: 18 }}

@@ -1,4 +1,6 @@
 import { PageHeader } from "@/components/data/page-header";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getSalleTasks } from "@/lib/data/quick-tasks";
 import { requireUser } from "@/lib/auth/session";
 import { getFloor, workingSlot } from "@/lib/data/salle";
 import { listReservations } from "@/lib/data/reservations";
@@ -71,6 +73,7 @@ export default async function SallePage() {
         description="Touchez une table pour l’installer ou prendre la commande."
         actions={<SalleNav current="plan" waiting={waiting.length} />}
       />
+      <QuickBar data={{ tasks: await getSalleTasks() }} />
       <FloorView rooms={floor.rooms} tables={summaries} canEditLayout={user.role === "gerant" || user.role === "manager"} waiting={waiting} />
     </>
   );

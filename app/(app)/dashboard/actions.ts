@@ -11,6 +11,11 @@ import { remindInvoice, reconcileClosing } from "@/lib/data/billing";
 import { replyReview } from "@/lib/data/clients";
 import { triggerAutomation } from "@/lib/automations/run";
 import { formatDate } from "@/lib/format";
+import type { Role } from "@/lib/auth/roles";
+import type { QuickTaskKind } from "@/lib/data/quick-tasks";
+import { fireCourse, markServed, setTableState } from "@/lib/data/salle";
+import { takeawayStep, updatePreorder } from "@/lib/data/emporter";
+import { setItem86, setWeeklySpecialStatus } from "@/lib/data/carte";
 
 export type ActionResult<T = string> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -115,6 +120,41 @@ export async function reconcileClosingsAction(dates: string[]): Promise<ActionRe
     for (const d of parsed) await reconcileClosing(d, true);
     refresh();
     return { ok: true, data: parsed.length };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// ------------------------------------------------------------------ Tâches de page (salle, emporter, carte)
+const TASK_ROLES: Record<QuickTaskKind, Role[]> = {
+  "salle.fire": ["gerant", "manager", "serveur"],
+  "salle.served": ["gerant", "manager", "serveur"],
+  "salle.reset": ["gerant", "manager", "serveur"],
+  "emporter.accept": ["gerant", "manager", "serveur", "chef"],
+  "emporter.ready": ["gerant", "manager", "serveur", "chef"],
+  "precommande.confirm": ["gerant", "manager", "chef"],
+  "carte.publish": ["gerant", "manager", "chef"],
+  "carte.restore": ["gerant", "manager", "chef"],
+};
+
+/** Exécute une tâche « en 1 clic » sur tous les éléments concernés. */
+export async function quickTaskAction(kind: QuickTaskKind, list: string[]): Promise<ActionResult<number>> {
+  try {
+    const k = z.enum(Object.keys(TASK_ROLES) as [QuickTaskKind, ...QuickTaskKind[]]).parse(kind);
+    const user = await assertRole(...TASK_ROLES[k]);
+    const targets = ids.parse(list);
+    for (const id of targets) {
+      if (k === "salle.fire") await fireCourse(id, "all", user);
+      else if (k === "salle.served") await markServed(id, "all");
+      else if (k === "salle.reset") await setTableState(id, "libre");
+      else if (k === "emporter.accept") await takeawayStep(id, "accepter", user);
+      else if (k === "emporter.ready") await takeawayStep(id, "prete", user);
+      else if (k === "precommande.confirm") await updatePreorder(id, { status: "confirmee" });
+      else if (k === "carte.publish") await setWeeklySpecialStatus(id, "publiee");
+      else await setItem86(id, false);
+    }
+    for (const p of ["/salle", "/emporter", "/carte", "/dashboard"]) revalidatePath(p, "layout");
+    return { ok: true, data: targets.length };
   } catch (e) {
     return fail(e);
   }

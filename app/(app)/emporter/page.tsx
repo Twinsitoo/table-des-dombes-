@@ -1,4 +1,6 @@
 import { requireUser } from "@/lib/auth/session";
+import { QuickBar } from "@/components/actions/quick-bar";
+import { getEmporterTasks } from "@/lib/data/quick-tasks";
 import { PageHeader } from "@/components/data/page-header";
 import { getCarte } from "@/lib/data/carte";
 import { getServiceCalendar } from "@/lib/data/calendar";
@@ -26,6 +28,7 @@ export default async function EmporterPage() {
         title="À emporter"
         description="Commandes du jour et précommandes au kilo."
       />
+      <QuickBar data={{ tasks: await getEmporterTasks() }} />
       <EmporterView
         orders={orders}
         preorders={preorders}
