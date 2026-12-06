@@ -240,7 +240,12 @@ function ByGlass({ wines, movements, now, showCosts }: Props) {
                   <div className="flex flex-wrap gap-1.5">
                     <Button size="sm" disabled={pending || !left} onClick={() => act(() => openBottleAction(o.movementId, { served: 1 }), "Verre servi")}><Plus /> Verre servi</Button>
                     <Button size="sm" variant="outline" disabled={pending || !left} onClick={() => act(() => openBottleAction(o.movementId, { lost: 1 }), "Verre perdu noté")}><Minus /> Perte</Button>
-                    <Button size="sm" variant="ghost" disabled={pending} onClick={() => act(() => openBottleAction(o.movementId, { close: true, lost: left }), left ? `Bouteille terminée, ${left} verre(s) perdu(s)` : "Bouteille terminée")}>Terminée</Button>
+                    {/* Bouteille vide : le reste a été servi (on ne coche pas chaque verre en plein service). La perte n'est jamais comptée d'office. */}
+                    <Button size="sm" variant="ghost" disabled={pending} onClick={() => act(() => openBottleAction(o.movementId, { close: true, served: left }), "Bouteille terminée")}>Terminée</Button>
+                    {o.stale && left > 0 && (
+                      <Button size="sm" variant="ghost" className="text-alert" disabled={pending}
+                        onClick={() => window.confirm(`Jeter les ${left} verre${left > 1 ? "s" : ""} restant${left > 1 ? "s" : ""} ? Ils seront comptés en perte.`) && act(() => openBottleAction(o.movementId, { close: true, lost: left }), `${left} verre${left > 1 ? "s" : ""} jeté${left > 1 ? "s" : ""}`)}>Jeter le reste</Button>
+                    )}
                   </div>
                 </div>
               );
