@@ -8,6 +8,7 @@ import {
   addLines, cancelOrder, closeOrder, fireCourse, markServed, offerItem, openTable, saveLayout,
   setBillRequested, setTableState, transferOrder, updateOrder, voidItem,
 } from "@/lib/data/salle";
+import { finishReservationForOrder } from "@/lib/data/reservations";
 import type { LineRequest } from "@/lib/salle/engine";
 
 export type ActionResult = { ok: true; id?: string; count?: number } | { ok: false; error: string };
@@ -94,6 +95,9 @@ export async function closeOrderAction(orderId: string, posTicketRef: string) {
   return run(async () => {
     await assertRole(...SALLE);
     await closeOrder(uuid.parse(orderId), z.string().trim().max(60).parse(posTicketRef) || null);
+    // Départ des clients : la réservation liée passe « terminée »
+    await finishReservationForOrder(orderId);
+    revalidatePath("/reservations", "layout");
   });
 }
 

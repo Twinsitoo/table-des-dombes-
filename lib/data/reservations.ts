@@ -3,7 +3,7 @@ import { isSupabaseConfigured } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/session-context";
 import { demoDb } from "./demo-store";
 import { getServiceCalendar } from "./calendar";
-import { getFloor, openTable, runAsPublic, salleInternals, updateOrder } from "./salle";
+import { getFloor, openTable, runAsPublic, salleInternals, setTableState, updateOrder } from "./salle";
 import {
   DEFAULT_RESERVATION_SETTINGS, availableSlots, cardHoldRequired, freeTables, isActive, suggestTables,
   type CardHoldStatus, type Reservation, type ReservationSettings, type ReservationSource, type ReservationStatus, type WaitlistEntry,
@@ -230,6 +230,45 @@ export async function setReservationStatus(id: string, status: ReservationStatus
     if (c.data) await db.from("customers").update({ no_show_count: (c.data.no_show_count ?? 0) + 1 }).eq("id", c.data.id);
   }
   return orderId;
+}
+
+/**
+ * Accueil : installe un groupe arrivé sur une ou plusieurs tables (rapprochées).
+ * La commande s'ouvre sur la première table ; les suivantes sont marquées occupées.
+ */
+export async function seatReservation(id: string, tableIds: string[], user: SessionUser): Promise<string> {
+  if (!tableIds.length) fail("Choisissez une table.");
+  const r = (await getReservation(id)) ?? fail("Réservation introuvable.");
+  if (r.status === "installee") fail(`${r.guestName} est déjà installé.`);
+  const { orders } = await getFloor();
+  const busy = tableIds.filter((t) => orders.some((o) => o.tableId === t));
+  if (busy.length) fail("Cette table est déjà occupée : choisissez-en une autre.");
+  if (!isSupabaseConfigured()) {
+    const d = (await demo()).list.find((x) => x.id === id)!;
+    d.tableIds = tableIds;
+  } else {
+    const db = await sb();
+    const { error } = await db.from("reservations").update({ table_ids: tableIds }).eq("id", id);
+    if (error) throw new Error(error.message);
+  }
+  const orderId = (await setReservationStatus(id, "installee", user))!;
+  for (const t of tableIds.slice(1)) await setTableState(t, "installee");
+  return orderId;
+}
+
+/** Départ des clients : commande clôturée → réservation terminée, tables jointes à débarrasser. */
+export async function finishReservationForOrder(orderId: string) {
+  let r: Reservation | undefined;
+  if (!isSupabaseConfigured()) {
+    r = (await demo()).list.find((x) => x.orderId === orderId && x.status === "installee");
+  } else {
+    const db = await sb();
+    const { data } = await db.from("orders").select("reservation_id").eq("id", orderId).maybeSingle();
+    if (data?.reservation_id) r = (await getReservation(data.reservation_id)) ?? undefined;
+  }
+  if (!r || r.status !== "installee") return;
+  await setReservationStatus(r.id, "terminee", null);
+  for (const t of r.tableIds.slice(1)) await setTableState(t, "a_debarrasser").catch(() => {});
 }
 
 export async function getReservation(id: string): Promise<Reservation | null> {

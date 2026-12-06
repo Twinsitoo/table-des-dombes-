@@ -18,6 +18,7 @@ import { formatCents } from "@/lib/format";
 import type { DiningTable, Room, TableShape, TableState } from "@/lib/salle/types";
 import { cn } from "@/lib/utils";
 import { openTableAction, saveLayoutAction, tableStateAction } from "./actions";
+import { seatAction } from "./accueil/actions";
 
 export interface TableSummary {
   table: DiningTable;
@@ -36,6 +37,15 @@ export interface TableSummary {
   } | null;
   /** Prochaine réservation sur cette table (dans l’heure). */
   booking?: { time: string; guestName: string; partySize: number } | null;
+  /** Table rapprochée d’une autre table occupée (même groupe). */
+  joined?: { label: string; orderId: string } | null;
+}
+
+export interface WaitingGroup {
+  id: string;
+  name: string;
+  partySize: number;
+  arrivedAt: string | null;
 }
 
 const STATE_STYLE: Record<TableState, string> = {
@@ -63,7 +73,7 @@ function useNow(intervalMs = 30_000) {
 const minutesSince = (iso: string, now: number) => Math.max(0, Math.floor((now - new Date(iso).getTime()) / 60_000));
 const fmtMin = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
 
-export function FloorView({ rooms, tables, canEditLayout }: { rooms: Room[]; tables: TableSummary[]; canEditLayout: boolean }) {
+export function FloorView({ rooms, tables, canEditLayout, waiting = [] }: { rooms: Room[]; tables: TableSummary[]; canEditLayout: boolean; waiting?: WaitingGroup[] }) {
   const router = useRouter();
   const now = useNow();
   const [roomId, setRoomId] = React.useState(rooms[0]?.id ?? "");
@@ -87,6 +97,7 @@ export function FloorView({ rooms, tables, canEditLayout }: { rooms: Room[]; tab
 
   function onTable(t: TableSummary) {
     if (t.order) return router.push(`/salle/commande/${t.order.id}`);
+    if (t.joined) return router.push(`/salle/commande/${t.joined.orderId}`);
     if (t.state === "a_debarrasser") return setClearing(t.table);
     setOpening(t.table);
   }
@@ -155,7 +166,7 @@ export function FloorView({ rooms, tables, canEditLayout }: { rooms: Room[]; tab
         </GlassCard>
       )}
 
-      {opening && <OpenTableDialog table={opening} onClose={() => setOpening(null)} />}
+      {opening && <OpenTableDialog table={opening} waiting={waiting} onClose={() => setOpening(null)} />}
       {clearing && <ClearTableDialog table={clearing} onClose={() => setClearing(null)} />}
     </div>
   );
@@ -211,6 +222,8 @@ function TableTile({ room, summary, now, onClick }: { room: Room; summary: Table
           {order.ready && <span className="absolute -right-1.5 -bottom-1.5 grid size-5 place-items-center rounded-full bg-ok text-black" title="Plats prêts au passe"><ChefHat className="size-3" /></span>}
           {order.allergies.length > 0 && <AlertTriangle className="absolute -top-1.5 -left-1.5 size-4 rounded-full bg-background text-alert" aria-label="Allergies signalées" />}
         </>
+      ) : summary.joined ? (
+        <span className="text-[11px] leading-none text-muted-foreground">avec {summary.joined.label}</span>
       ) : (
         summary.booking && state !== "a_debarrasser" ? (
           <span className="max-w-full truncate px-0.5 text-[11px] leading-tight text-cave" title={`Réservée ${summary.booking.time} · ${summary.booking.guestName} (${summary.booking.partySize})`}>
@@ -225,11 +238,23 @@ function TableTile({ room, summary, now, onClick }: { room: Room; summary: Table
 }
 
 // ------------------------------------------------------------------ Installer une table
-function OpenTableDialog({ table, onClose }: { table: DiningTable; onClose: () => void }) {
+function OpenTableDialog({ table, waiting, onClose }: { table: DiningTable; waiting: WaitingGroup[]; onClose: () => void }) {
   const router = useRouter();
   const [covers, setCovers] = React.useState(Math.min(table.seats, 2));
   const [allergies, setAllergies] = React.useState<AllergenCode[]>([]);
   const [pending, start] = React.useTransition();
+
+  function seatGroup(g: WaitingGroup) {
+    start(async () => {
+      const res = await seatAction(g.id, [table.id]);
+      if (!res.ok || !res.id) {
+        toast.error(res.ok ? "Erreur" : res.error);
+        return;
+      }
+      toast.success(`${g.name} → Table ${table.label}`);
+      router.push(`/salle/commande/${res.id}`);
+    });
+  }
 
   function submit() {
     start(async () => {
@@ -249,6 +274,25 @@ function OpenTableDialog({ table, onClose }: { table: DiningTable; onClose: () =
           <DialogTitle className="font-serif text-xl">Installer la table {table.label}</DialogTitle>
           <DialogDescription>{table.seats} places · ouvre une commande pour ce service.</DialogDescription>
         </DialogHeader>
+        {waiting.length > 0 && (
+          <div className="space-y-2">
+            <Label className="block">Groupe qui attend à l’accueil</Label>
+            <div className="grid max-h-48 gap-1.5 overflow-y-auto pr-1">
+              {waiting.map((g) => (
+                <button
+                  key={g.id}
+                  disabled={pending}
+                  onClick={() => seatGroup(g)}
+                  className={cn("flex items-center justify-between gap-2 rounded-xl border border-salle/40 bg-salle/10 px-3 py-2 text-left text-sm transition-colors hover:bg-salle/20", g.partySize > table.seats && "border-warn/50")}
+                >
+                  <span className="min-w-0 truncate font-medium">{g.name}</span>
+                  <span className={cn("shrink-0 text-xs", g.partySize > table.seats ? "text-warn" : "text-muted-foreground")}><Users className="mr-1 inline size-3" />{g.partySize}{g.partySize > table.seats ? ` (> ${table.seats} pl.)` : ""}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">Ou ouvrez la table pour un autre client :</p>
+          </div>
+        )}
         <div className="space-y-5">
           <div>
             <Label className="mb-2 block">Couverts</Label>
