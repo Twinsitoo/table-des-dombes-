@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getCarte, getCarteSettings } from "@/lib/data/carte";
 import { getServiceCalendar } from "@/lib/data/calendar";
 import { getActivityFeed, getAlerts, getSalesHistory, getStockValue } from "@/lib/data/dashboard";
+import { getCaveValue } from "@/lib/data/cave";
 import { getPreorders, getTakeawayOrders } from "@/lib/data/emporter";
 import { listReservations } from "@/lib/data/reservations";
 import { createCostEngine } from "@/lib/carte/costing";
@@ -34,9 +35,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const now = new Date();
   const today = parisParts(now).date;
 
-  const [history, cal, carte, settings, feed, alerts, stockValue, resas, takeaway, preorders] = await Promise.all([
+  const [history, cal, carte, settings, feed, alerts, stockValue, resas, takeaway, preorders, caveValue] = await Promise.all([
     getSalesHistory(addDaysIso(today, -400), today), getServiceCalendar(), getCarte(), getCarteSettings(), getActivityFeed(), getAlerts(),
-    getStockValue(), listReservations(today, today), getTakeawayOrders(), getPreorders(),
+    getStockValue(), listReservations(today, today), getTakeawayOrders(), getPreorders(), getCaveValue(),
   ]);
   const { days, sales } = history;
   const range = (from: string, to: string) => days.filter((d) => d.date >= from && d.date <= to);
@@ -151,6 +152,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       preorderKg: toPrepare.reduce((n, x) => n + x.quantityG, 0) / 1000,
       preorderDetail: [...new Set(toPrepare.map((x) => x.itemName))].map((name) => ({ name, kg: toPrepare.filter((x) => x.itemName === name).reduce((n, x) => n + x.quantityG, 0) / 1000 })),
       stockValueCents: stockValue,
+      caveValueCents: caveValue,
     },
     daily: dailySeries(range(addDaysIso(today, -29), today)),
     monthly: monthlySeries(days, today.slice(0, 7), 12),

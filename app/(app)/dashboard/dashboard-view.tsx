@@ -57,6 +57,7 @@ export interface DashboardData {
     preorderKg: number;
     preorderDetail: { name: string; kg: number }[];
     stockValueCents: number;
+    caveValueCents: number;
   };
   daily: { key: string; sur_place: number; emporter: number; kilo: number; epicerie: number; total: number; midi: number; soir: number; partial: boolean }[];
   monthly: { key: string; sur_place: number; emporter: number; kilo: number; epicerie: number; total: number; covers: number }[];
@@ -151,7 +152,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
         <KpiCard label="À emporter du jour" value={data.today_.takeaway} format={(v) => String(Math.round(v))} icon={ShoppingBag} accent="emporter" hint={formatCents(data.today_.takeawayCents)} onClick={() => router.push("/emporter")} />
         <KpiCard label="Précommandes à produire" value={data.today_.preorderKg} format={(v) => `${formatNumber(v, 1)} kg`} icon={Scale} accent="cuisine"
           hint={data.today_.preorderDetail.map((x) => `${x.name.replace(/ maison$/i, "")} ${formatNumber(x.kg, 1)} kg`).join(" · ") || "aucune précommande en cours"} onClick={() => router.push("/emporter")} />
-        <KpiCard label="Valeur du stock" value={data.today_.stockValueCents / 100} format={(v) => formatEuros(v)} icon={Package} accent="brand" hint="matières premières · la cave arrive avec le module Cave" />
+        <KpiCard label="Stock et cave" value={(data.today_.stockValueCents + data.today_.caveValueCents) / 100} format={(v) => formatEuros(v)} icon={Package} accent="brand" hint={`matières ${formatEuros(data.today_.stockValueCents / 100)} · cave ${formatEuros(data.today_.caveValueCents / 100)}`} onClick={() => router.push("/stocks")} />
       </div>
 
       {/* Graphiques */}
