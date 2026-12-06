@@ -22,9 +22,9 @@ export default async function EmporterPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Click & collect · téléphone · sur commande"
+        eyebrow="Aujourd’hui"
         title="À emporter"
-        description="Commandes à emporter du jour et précommandes au kilo. Le paiement se fait en ligne (Stripe) ou au retrait sur la caisse."
+        description="Commandes du jour et précommandes au kilo."
       />
       <EmporterView
         orders={orders}

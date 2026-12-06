@@ -10,15 +10,15 @@ import { cn } from "@/lib/utils";
 
 /** Raccourcis du pouce, par rôle (4 maximum). */
 const SHORTCUTS: Record<Role, ModuleKey[]> = {
-  gerant: ["dashboard", "salle", "reservations", "cuisine"],
-  manager: ["salle", "reservations", "emporter", "cuisine"],
+  gerant: ["dashboard", "salle", "reservations", "emporter"],
+  manager: ["salle", "reservations", "emporter", "dashboard"],
   serveur: ["salle", "reservations", "emporter", "carte"],
-  chef: ["cuisine", "emporter", "stocks", "hygiene"],
-  commis: ["hygiene", "stocks"],
+  chef: ["carte", "emporter", "stocks", "cave"],
+  commis: ["stocks"],
 };
 
 const SHORT_LABELS: Partial<Record<ModuleKey, string>> = {
-  dashboard: "Tableau", salle: "Salle", cuisine: "Cuisine", reservations: "Résa", emporter: "Emporter", carte: "Carte", stocks: "Stocks", hygiene: "HACCP",
+  dashboard: "Accueil", salle: "Salle", reservations: "Résa", emporter: "Emporter", carte: "Carte", stocks: "Stocks", cave: "Cave",
 };
 
 /** Barre d'onglets en bas d'écran sur téléphone (serveurs en salle, cuisine). */

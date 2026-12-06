@@ -14,7 +14,6 @@ async function run(fn: () => Promise<string | void>): Promise<ActionResult> {
   try {
     const id = await fn();
     revalidatePath("/emporter", "layout");
-    revalidatePath("/cuisine", "layout");
     return { ok: true, id: id ?? undefined };
   } catch (e) {
     if (e instanceof z.ZodError) return { ok: false, error: e.issues[0]?.message ?? "Données invalides." };

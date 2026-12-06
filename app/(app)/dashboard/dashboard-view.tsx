@@ -120,7 +120,7 @@ export function DashboardView({ data }: { data: DashboardData }) {
           {PERIODS.map((x) => (
             <Link
               key={x.key}
-              href={x.key === "mois" ? "/dashboard" : `/dashboard?periode=${x.key}`}
+              href={x.key === "mois" ? "/dashboard?vue=analyse" : `/dashboard?vue=analyse&periode=${x.key}`}
               scroll={false}
               className={cn("relative rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors", data.period === x.key ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
             >
@@ -331,7 +331,6 @@ function AlertsPanel({ alerts }: { alerts: DashboardData["alerts"] }) {
           ))}
         </ul>
       )}
-      <p className="mt-4 text-xs text-muted-foreground">DLC, températures HACCP, avis et effectifs s’ajouteront avec leurs modules.</p>
     </GlassCard>
   );
 }

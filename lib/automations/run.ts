@@ -57,7 +57,6 @@ function seedDemo(): DemoAuto {
       else for (let i = 0; i < count; i++) logs.push(mk(key, day, 9 + Math.floor(rnd() * 13), Math.floor(rnd() * 59)));
     }
     if (rnd() < 0.15) logs.push(mk("review.negative", day, 14, 12));
-    if (rnd() < 0.3) logs.push(mk("haccp.alert", day, 7, 40));
     if (rnd() < 0.25) logs.push(mk("supplier_invoice.ocr", day, 10, 5));
   }
   logs.push(mk("specials.published", new Date(now - 5 * 86_400_000), 9, 30), mk("specials.expired", new Date(now - 7 * 86_400_000), 15, 0), mk("schedule.published", new Date(now - 4 * 86_400_000), 17, 10));
@@ -177,6 +176,7 @@ export interface TriggerResult { status: RunStatus | "disabled"; error?: string;
 export async function triggerAutomation(key: AutomationKey, payload: Record<string, unknown>, opts: { force?: boolean } = {}): Promise<TriggerResult> {
   try {
     const def = AUTOMATION_BY_KEY[key];
+    if (!def) return { status: "disabled" };
     if (!opts.force && !(await isEnabled(key))) return { status: "disabled" };
     const url = process.env[def.env];
     if (!url) {

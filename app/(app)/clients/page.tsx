@@ -17,9 +17,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        eyebrow="Clients & gestion"
-        title="Clients, fidélité & avis"
-        description="Fiches clients avec historique et allergies, segments pour les campagnes, points de fidélité, cartes cadeaux et avis Google, TripAdvisor et TheFork."
+        eyebrow="Gestion"
+        title="Clients & avis"
+        description="Fichier clients, fidélité, cartes cadeaux et avis en ligne."
       />
       <ClientsView
         initialTab={TABS.includes(sp.onglet as ClientsTab) ? (sp.onglet as ClientsTab) : "fiches"}

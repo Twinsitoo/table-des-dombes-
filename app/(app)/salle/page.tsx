@@ -68,7 +68,7 @@ export default async function SallePage() {
       <PageHeader
         eyebrow={`Service du ${slot.service}`}
         title="Salle & commandes"
-        description="Touchez une table pour l'installer ou reprendre sa commande. L'encaissement se fait sur la caisse : l'application prépare la note et la transmet."
+        description="Touchez une table pour l’installer ou prendre la commande."
         actions={<SalleNav current="plan" waiting={waiting.length} />}
       />
       <FloorView rooms={floor.rooms} tables={summaries} canEditLayout={user.role === "gerant" || user.role === "manager"} waiting={waiting} />

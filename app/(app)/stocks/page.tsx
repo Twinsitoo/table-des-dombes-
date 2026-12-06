@@ -25,9 +25,9 @@ export default async function StocksPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
-        eyebrow="Carte & produits"
-        title="Stocks, achats & fournisseurs"
-        description="Niveaux de stock, bons de commande proposés depuis les seuils et les précommandes, réceptions contrôlées, pertes et inventaires."
+        eyebrow="Ma carte"
+        title="Stocks & fournisseurs"
+        description="Niveaux, commandes, réceptions et inventaires."
       />
       <StocksView
         initialTab={TABS.includes(onglet as StocksTab) ? (onglet as StocksTab) : user.role === "commis" ? "receptions" : "stock"}

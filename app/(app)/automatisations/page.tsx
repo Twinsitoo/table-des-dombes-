@@ -15,9 +15,9 @@ export default async function AutomatisationsPage({ searchParams }: { searchPara
   return (
     <>
       <PageHeader
-        eyebrow="Pilotage"
-        title="Centre d’automatisations"
-        description="Les workflows n8n déclenchés par l’application : confirmations, rappels, alertes, campagnes et rapports. Chaque exécution est journalisée."
+        eyebrow="Gestion"
+        title="Automatisations"
+        description="Emails, SMS et rapports envoyés automatiquement."
       />
       <AutomationsView initialTab={TABS.includes(sp.onglet as AutoTab) ? (sp.onglet as AutoTab) : "liste"} {...data} />
     </>

@@ -1,6 +1,6 @@
 import {
-  LayoutDashboard, CalendarDays, LayoutGrid, ChefHat, BookOpen, ShoppingBag, Wine, Package,
-  Users, ShieldCheck, HeartHandshake, Receipt, PartyPopper, Workflow, Settings,
+  LayoutDashboard, CalendarDays, LayoutGrid, BookOpen, ShoppingBag, Wine, Package,
+  Users, HeartHandshake, Receipt, Workflow, Settings,
   type LucideIcon,
 } from "lucide-react";
 import type { ModuleKey } from "@/lib/auth/roles";
@@ -23,39 +23,28 @@ export interface NavGroup {
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Pilotage",
-    items: [{ key: "dashboard", label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard, accent: "brand" }],
-  },
-  {
-    label: "Service",
+    label: "Aujourd’hui",
     items: [
+      { key: "dashboard", label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard, accent: "brand" },
       { key: "reservations", label: "Réservations", href: "/reservations", icon: CalendarDays, accent: "salle" },
       { key: "salle", label: "Salle & commandes", href: "/salle", icon: LayoutGrid, accent: "salle" },
-      { key: "cuisine", label: "Cuisine (KDS)", href: "/cuisine", icon: ChefHat, accent: "cuisine" },
       { key: "emporter", label: "À emporter", href: "/emporter", icon: ShoppingBag, accent: "emporter" },
     ],
   },
   {
-    label: "Carte & produits",
+    label: "Ma carte",
     items: [
       { key: "carte", label: "Carte & menus", href: "/carte", icon: BookOpen, accent: "cuisine" },
       { key: "cave", label: "Cave", href: "/cave", icon: Wine, accent: "cave" },
-      { key: "stocks", label: "Stocks & achats", href: "/stocks", icon: Package, accent: "cuisine" },
+      { key: "stocks", label: "Stocks & fournisseurs", href: "/stocks", icon: Package, accent: "cuisine" },
     ],
   },
   {
-    label: "Équipe & conformité",
+    label: "Gestion",
     items: [
-      { key: "personnel", label: "Personnel", href: "/personnel", icon: Users, accent: "brand" },
-      { key: "hygiene", label: "Hygiène HACCP", href: "/hygiene", icon: ShieldCheck, accent: "ok" },
-    ],
-  },
-  {
-    label: "Clients & gestion",
-    items: [
+      { key: "personnel", label: "Équipe", href: "/personnel", icon: Users, accent: "brand" },
       { key: "clients", label: "Clients & avis", href: "/clients", icon: HeartHandshake, accent: "emporter" },
       { key: "facturation", label: "Facturation", href: "/facturation", icon: Receipt, accent: "ok" },
-      { key: "evenements", label: "Événements", href: "/evenements", icon: PartyPopper, accent: "emporter", badge: "V2" },
       { key: "automatisations", label: "Automatisations", href: "/automatisations", icon: Workflow, accent: "brand" },
       { key: "parametres", label: "Paramètres", href: "/parametres", icon: Settings, accent: "brand" },
     ],

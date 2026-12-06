@@ -16,9 +16,9 @@ export default async function CavePage() {
   return (
     <>
       <PageHeader
-        eyebrow="Carte & produits"
-        title="Cave à vins & boissons"
-        description="Références, coefficients, bouteilles ouvertes au verre, accords mets-vins et réassort, aux couleurs des vignobles voisins."
+        eyebrow="Ma carte"
+        title="Cave"
+        description="Vins, boissons, verres ouverts et réassort."
       />
       <CaveView
         wines={cave.wines}

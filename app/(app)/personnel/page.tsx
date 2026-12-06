@@ -34,9 +34,9 @@ export default async function PersonnelPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader
-        eyebrow="Équipe & conformité"
-        title="Personnel & planning"
-        description="Planning par poste avec coupures, badgeuse par code PIN, absences, heures supplémentaires HCR, pourboires et variables de paie."
+        eyebrow="Gestion"
+        title="Équipe"
+        description="Planning, pointage, absences et préparation de la paie."
       />
       <PersonnelView
         initialTab={TABS.includes(sp.onglet as PersonnelTab) ? (sp.onglet as PersonnelTab) : "planning"}

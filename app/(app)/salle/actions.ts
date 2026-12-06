@@ -17,7 +17,6 @@ async function run(fn: () => Promise<string | number | void>): Promise<ActionRes
   try {
     const r = await fn();
     revalidatePath("/salle", "layout");
-    revalidatePath("/cuisine", "layout");
     revalidatePath("/emporter", "layout");
     return { ok: true, id: typeof r === "string" ? r : undefined, count: typeof r === "number" ? r : undefined };
   } catch (e) {

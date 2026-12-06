@@ -22,9 +22,9 @@ export default async function FacturationPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader
-        eyebrow="Clients & gestion"
-        title="Facturation & comptabilité"
-        description="Factures et avoirs numérotés, factures fournisseurs, clôtures Z importées de la caisse, TVA par taux et export FEC pour l’expert-comptable."
+        eyebrow="Gestion"
+        title="Facturation"
+        description="Factures, fournisseurs, clôtures de caisse et TVA."
       />
       <FacturationView
         initialTab={TABS.includes(sp.onglet as BillingTab) ? (sp.onglet as BillingTab) : "factures"}

@@ -7,7 +7,7 @@
 export type AutomationKey =
   | "reservation.created" | "reservation.reminder" | "reservation.no_show" | "visit.thanks" | "review.negative"
   | "specials.published" | "specials.expired" | "preorder.created" | "preorder.reminder" | "holiday_preorders.open"
-  | "takeaway.created" | "takeaway.ready" | "stock.low" | "haccp.alert" | "supplier.price_increase"
+  | "takeaway.created" | "takeaway.ready" | "stock.low" | "supplier.order" | "haccp.alert" | "supplier.price_increase"
   | "schedule.published" | "customer.birthday" | "customer.reactivation" | "menu.seasonal" | "invoice.overdue"
   | "report.service" | "report.weekly" | "supplier_invoice.ocr";
 
@@ -36,7 +36,7 @@ export const AUTOMATION_GROUPS: Record<AutomationGroup, string> = {
   clients: "Clients & avis",
   carte: "Carte & suggestions",
   emporter: "Vente à emporter",
-  cuisine: "Cuisine, stocks & HACCP",
+  cuisine: "Stocks & fournisseurs",
   equipe: "Équipe",
   gestion: "Gestion & rapports",
 };
@@ -113,9 +113,9 @@ export const AUTOMATIONS: AutomationDef[] = [
     sample: { items: [{ name: "Beurre AOP Bresse", stock: 1.5, min: 4, unit: "kg", supplier: "Épicerie & crèmerie pro Lyon" }] },
   },
   {
-    key: "haccp.alert", num: 12, name: "Alerte HACCP", group: "cuisine", type: "event", env: "N8N_WEBHOOK_HACCP_ALERT", channels: ["SMS chef"], defaultEnabled: true,
-    trigger: "Température hors norme, relevé manquant ou DLC proche", description: "Alerte le chef avec l’équipement, la valeur relevée et l’action corrective saisie.",
-    sample: { kind: "temperature", equipment: "Chambre froide positive", temperatureC: 7.2, range: "0 à 4 °C", correctiveAction: "Porte mal fermée, produits contrôlés" },
+    key: "supplier.order", num: 12, name: "Envoi des commandes fournisseurs", group: "cuisine", type: "event", env: "N8N_WEBHOOK_SUPPLIER_ORDER", channels: ["Email fournisseur", "IA"], defaultEnabled: true,
+    trigger: "Commande validée en 1 clic depuis l’accueil", description: "Envoie au fournisseur l’email de commande rédigé par l’IA (Claude), avec le bon de commande en pièce jointe.",
+    sample: { reference: "BC-2026-0042", supplier: "Épicerie & crèmerie pro Lyon", to: "commandes@fournisseur.fr", subject: "Commande pour livraison mardi", body: "Bonjour…", totalCents: 18450, expectedOn: "2026-12-08", draftedBy: "ia" },
   },
   {
     key: "supplier.price_increase", num: 13, name: "Hausse de prix fournisseur", group: "cuisine", type: "event", env: "N8N_WEBHOOK_SUPPLIER_PRICE_INCREASE", channels: ["Email gérant"], defaultEnabled: true,
@@ -169,7 +169,7 @@ export const AUTOMATIONS: AutomationDef[] = [
   },
 ];
 
-export const AUTOMATION_BY_KEY = Object.fromEntries(AUTOMATIONS.map((a) => [a.key, a])) as Record<AutomationKey, AutomationDef>;
+export const AUTOMATION_BY_KEY = Object.fromEntries(AUTOMATIONS.map((a) => [a.key, a])) as Partial<Record<AutomationKey, AutomationDef>> as Record<AutomationKey, AutomationDef>;
 
 export type RunStatus = "success" | "error" | "skipped";
 

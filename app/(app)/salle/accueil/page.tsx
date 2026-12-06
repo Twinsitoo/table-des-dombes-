@@ -16,7 +16,7 @@ export default async function AccueilPage() {
       <PageHeader
         eyebrow="Salle"
         title="Accueil"
-        description="Les clients arrivent : ajoutez-les à la file, l'équipe les installe et vous voyez en direct qui est à quelle table, ce qui se libère et ce qu'il faut mettre en place."
+        description="Qui arrive, qui est installé, ce qui se libère."
         actions={<SalleNav current="accueil" waiting={data.waiting.length} />}
       />
       <AccueilView data={data} serverNow={now.getTime()} />

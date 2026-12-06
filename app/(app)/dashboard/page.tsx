@@ -13,7 +13,10 @@ import {
   type DailySales, type PeriodSummary,
 } from "@/lib/dashboard/engine";
 import { addDaysIso, isClosed, isoWeekday, parisParts, periodFor, type ServiceCalendar } from "@/lib/menu/service";
+import { getTodayActions } from "@/lib/data/today-actions";
 import { DashboardView, type DashboardData, type Period } from "./dashboard-view";
+import { HomeView } from "./home-view";
+import { AnalyseTabs } from "./analyse-tabs";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 export const dynamic = "force-dynamic";
@@ -28,9 +31,9 @@ function seatsOffered(cal: ServiceCalendar, days: DailySales[]) {
   return n;
 }
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ periode?: string }> }) {
-  await requireUser("dashboard");
-  const { periode } = await searchParams;
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ periode?: string; vue?: string }> }) {
+  const user = await requireUser("dashboard");
+  const { periode, vue } = await searchParams;
   const period: Period = periode === "semaine" || periode === "annee" ? periode : "mois";
   const now = new Date();
   const today = parisParts(now).date;
@@ -168,13 +171,34 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     alerts,
   };
 
+  if (vue !== "analyse") {
+    const last30 = summarize(range(addDaysIso(last, -29), last));
+    const actions = await getTodayActions();
+    return (
+      <HomeView
+        data={{
+          firstName: user.demo ? "Laurent" : (user.fullName.split(" ")[0] ?? ""),
+          role: user.role,
+          today,
+          kpis: {
+            dayCents: data.revenue.day.cents, dayPartial: data.revenue.day.partial, dayDelta: data.revenue.day.delta,
+            tonightCovers: data.today_.reservationCovers, tonightResas: data.today_.reservations,
+            monthCents: data.revenue.month.cents, monthDelta: data.revenue.month.delta,
+            foodCost: last30.foodCostPct, foodCostTarget: settings.foodCostTarget,
+            takeaway: data.today_.takeaway, takeawayCents: data.today_.takeawayCents,
+          },
+          daily: data.daily.map((x) => ({ key: x.key, total: x.total })),
+          top: topItems(sales.filter((x) => x.date >= addDaysIso(last, -29) && x.date <= last && !x.label.startsWith("Supplément")), 5)
+            .map((t) => ({ label: t.label, quantity: t.quantity, revenueCents: t.revenueCents })),
+          actions,
+        }}
+      />
+    );
+  }
+
   return (
     <>
-      <PageHeader
-        eyebrow="Pilotage"
-        title="Tableau de bord"
-        description="Chiffres issus des Z de caisse importés et des ventes par article, complétés en direct par les commandes, réservations et précommandes de l'application."
-      />
+      <PageHeader eyebrow="Pilotage" title="Analyse détaillée" actions={<AnalyseTabs />} />
       <DashboardView data={data} />
     </>
   );

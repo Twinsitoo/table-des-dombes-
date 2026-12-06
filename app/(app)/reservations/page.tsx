@@ -30,9 +30,9 @@ export default async function ReservationsPage({ searchParams }: { searchParams:
   return (
     <>
       <PageHeader
-        eyebrow="Midi · soir · liste d'attente"
+        eyebrow="Aujourd’hui"
         title="Réservations"
-        description="Saisie téléphone et sans rendez-vous, déroulé du service, calendrier et liste d'attente. Les réservations en ligne arrivent ici en temps réel."
+        description="Le service du jour, le calendrier et la liste d’attente."
       />
       <ReservationsView
         date={date}

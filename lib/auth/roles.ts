@@ -14,30 +14,27 @@ export type ModuleKey =
   | "dashboard"
   | "reservations"
   | "salle"
-  | "cuisine"
   | "carte"
   | "emporter"
   | "cave"
   | "stocks"
   | "personnel"
-  | "hygiene"
   | "clients"
   | "facturation"
-  | "evenements"
   | "automatisations"
   | "parametres";
 
 const ALL: ModuleKey[] = [
-  "dashboard", "reservations", "salle", "cuisine", "carte", "emporter", "cave", "stocks",
-  "personnel", "hygiene", "clients", "facturation", "evenements", "automatisations", "parametres",
+  "dashboard", "reservations", "salle", "carte", "emporter", "cave", "stocks",
+  "personnel", "clients", "facturation", "automatisations", "parametres",
 ];
 
 export const ROLE_MODULES: Record<Role, ModuleKey[]> = {
   gerant: ALL,
-  manager: ["dashboard", "reservations", "salle", "cuisine", "carte", "emporter", "cave", "personnel", "clients", "evenements", "hygiene"],
+  manager: ["dashboard", "reservations", "salle", "carte", "emporter", "cave", "personnel", "clients"],
   serveur: ["salle", "reservations", "emporter", "carte"],
-  chef: ["cuisine", "carte", "emporter", "stocks", "hygiene", "cave", "personnel"],
-  commis: ["hygiene", "stocks"],
+  chef: ["carte", "emporter", "stocks", "cave", "personnel"],
+  commis: ["stocks"],
 };
 
 /** Données financières sensibles (marges, masse salariale, paie) : gérant uniquement. */
@@ -64,6 +61,6 @@ export const ROLE_HOME: Record<Role, string> = {
   gerant: "/dashboard",
   manager: "/dashboard",
   serveur: "/salle",
-  chef: "/cuisine",
-  commis: "/hygiene",
+  chef: "/carte",
+  commis: "/stocks",
 };

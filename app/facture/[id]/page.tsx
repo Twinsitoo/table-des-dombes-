@@ -4,7 +4,7 @@ import { getBilling } from "@/lib/data/billing";
 import { getEstablishment } from "@/lib/data/establishment";
 import { formatCents, formatDate } from "@/lib/format";
 import { LATE_PENALTIES, invoiceTotals, lineHt, rateLabel } from "@/lib/billing/engine";
-import { PrintButton } from "@/app/registre-haccp/print-button";
+import { PrintButton } from "@/components/print-button";
 
 export const metadata = { title: "Facture" };
 export const dynamic = "force-dynamic";

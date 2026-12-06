@@ -91,7 +91,9 @@ const supplierDefs: SupplierDef[] = [
   { key: "grossiste", name: "Épicerie & crèmerie pro Lyon", type: "grossiste", isLocalProducer: false, city: "Lyon", deliveryDays: [2, 4], minOrderCents: c(200), labels: [] },
 ];
 const SUP = Object.fromEntries(supplierDefs.map((s) => [s.key, sid(`sup:${s.key}`)])) as Record<string, string>;
-const suppliers: Supplier[] = supplierDefs.map(({ key, ...s }) => ({ id: SUP[key], ...s }));
+// Adresses fictives (domaine exemple.fr) pour la démonstration des commandes par email
+const CONTACTS: Record<string, string> = { pisciculture: "Marc", volailles: "Sylvie", maraicher: "Julien", fromager: "Hélène", fumet: "Thomas", boucherie: "Bernard", maree: "Karim", grossiste: "Nadia" };
+const suppliers: Supplier[] = supplierDefs.map(({ key, ...s }) => ({ id: SUP[key], contactName: CONTACTS[key], email: `commandes.${key}@exemple.fr`, ...s }));
 
 // ---------------------------------------------------------------- Ingrédients
 type IngDef = [key: string, name: string, category: string, unit: Unit, priceEuros: number, supplier: string, stock: number, min: number, zone: string, allergens?: AllergenCode[], usableYield?: number, season?: number[]];
