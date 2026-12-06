@@ -1,4 +1,5 @@
 import "server-only";
+import { fireAutomation } from "@/lib/automations/run";
 import { isSupabaseConfigured } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/session-context";
 import { demoDb } from "./demo-store";
@@ -101,7 +102,7 @@ export interface ReservationInput {
  * sauf si l'équipe force (surbooking assumé). En ligne : en attente pour les groupes
  * soumis à l'empreinte bancaire, confirmée sinon. Sans rendez-vous : installée d'emblée.
  */
-export async function createReservation(input: ReservationInput, user: SessionUser | null, opts: { force?: boolean } = {}): Promise<Reservation> {
+async function createReservationImpl(input: ReservationInput, user: SessionUser | null, opts: { force?: boolean } = {}): Promise<Reservation> {
   const [cal, settings] = await Promise.all([getServiceCalendar(), getReservationSettings()]);
   const partySize = input.adults + input.children;
   if (partySize < 1) fail("Indiquez le nombre de personnes.");
@@ -196,7 +197,7 @@ export async function updateReservation(id: string, patch: ReservationPatch, opt
  * Change le statut. « Installée » ouvre la commande de la première table (plan de salle)
  * avec les couverts et allergies de la réservation, et renvoie son id.
  */
-export async function setReservationStatus(id: string, status: ReservationStatus, user: SessionUser | null, reason?: string): Promise<string | null> {
+async function setReservationStatusImpl(id: string, status: ReservationStatus, user: SessionUser | null, reason?: string): Promise<string | null> {
   const r = (await getReservation(id)) ?? fail("Réservation introuvable.");
   let orderId: string | null = null;
   if (status === "installee" && user) {
@@ -476,4 +477,26 @@ async function seedReservations() {
       status: "en_attente", notifiedAt: null, reservationId: null, createdAt: nowIso(),
     });
   }
+}
+
+/** createReservation + déclenchement de l'automatisation n8n correspondante. */
+export async function createReservation(input: ReservationInput, user: SessionUser | null, opts: { force?: boolean } = {}): Promise<Reservation> {
+  const r = await createReservationImpl(input, user, opts);
+  if (r.source !== "sans_rdv") {
+    fireAutomation("reservation.created", {
+      reservationId: r.id, guestName: r.guestName, phone: r.guestPhone ?? null, email: r.guestEmail ?? null, startsAt: r.startsAt, partySize: r.partySize,
+      status: r.status, occasion: r.occasion ?? null, allergies: r.allergies, cardHoldRequired: r.cardHoldStatus === "demandee", manageUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/r/${r.confirmToken}`,
+    });
+  }
+  return r;
+}
+
+/** setReservationStatus + déclenchement de l'automatisation n8n correspondante. */
+export async function setReservationStatus(id: string, status: ReservationStatus, user: SessionUser | null, reason?: string): Promise<string | null> {
+  const out = await setReservationStatusImpl(id, status, user, reason);
+  if (status === "no_show") {
+    const r = await getReservation(id);
+    if (r) fireAutomation("reservation.no_show", { reservationId: r.id, guestName: r.guestName, phone: r.guestPhone ?? null, startsAt: r.startsAt, partySize: r.partySize, cardHold: r.cardHoldStatus === "enregistree" });
+  }
+  return out;
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { fireAutomation } from "@/lib/automations/run";
 import { isSupabaseConfigured } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/session-context";
 import { demoDb } from "./demo-store";
@@ -208,7 +209,7 @@ export async function markInvoicePaid(id: string) {
   if (error) throw new Error(error.message);
 }
 
-export async function remindInvoice(id: string) {
+async function remindInvoiceImpl(id: string) {
   if (!isSupabaseConfigured()) {
     const inv = (await demoBilling()).invoices.find((i) => i.id === id);
     if (!inv) throw new Error("Facture introuvable.");
@@ -271,7 +272,7 @@ export async function saveSupplierInvoice(input: { supplierId: string | null; nu
  * Lecture de la facture : en production, la photo est envoyée à l’automatisation n8n (OCR + IA) qui renvoie les lignes.
  * En démonstration, les lignes sont reprises de la réception de marchandise correspondante.
  */
-export async function readSupplierInvoice(id: string) {
+async function readSupplierInvoiceImpl(id: string) {
   if (!isSupabaseConfigured()) {
     const b = await demoBilling();
     const inv = b.suppliers.find((s) => s.id === id);
@@ -405,3 +406,18 @@ async function seedBilling(): Promise<DemoBilling> {
 }
 
 export { invoiceTotals };
+
+/** remindInvoice + déclenchement de l'automatisation n8n correspondante. */
+export async function remindInvoice(id: string) {
+  const res = await remindInvoiceImpl(id);
+  const inv = await getInvoice(id);
+  if (inv) fireAutomation("invoice.overdue", { invoiceId: inv.id, number: inv.number, customer: inv.billTo.company ?? inv.billTo.name, dueDate: inv.dueDate, amountCents: invoiceTotals(inv.lines).ttcCents, reminder: inv.reminders.length, manual: true });
+  return res;
+}
+
+/** readSupplierInvoice + déclenchement de l'automatisation n8n correspondante. */
+export async function readSupplierInvoice(id: string) {
+  const res = await readSupplierInvoiceImpl(id);
+  fireAutomation("supplier_invoice.ocr", { supplierInvoiceId: id, requestedAt: new Date().toISOString() });
+  return res;
+}

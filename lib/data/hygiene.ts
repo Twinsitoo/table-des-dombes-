@@ -1,4 +1,5 @@
 import "server-only";
+import { fireAutomation } from "@/lib/automations/run";
 import { isSupabaseConfigured } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/session-context";
 import { demoDb } from "./demo-store";
@@ -95,7 +96,7 @@ function stripSeed(h: DemoHygiene): HygieneData {
 }
 
 // ================================================================== Températures
-export async function recordTemperature(input: { equipmentId: string; moment: Moment; temperatureC: number; correctiveAction?: string }, user: SessionUser) {
+async function recordTemperatureImpl(input: { equipmentId: string; moment: Moment; temperatureC: number; correctiveAction?: string }, user: SessionUser) {
   if (!isSupabaseConfigured()) {
     const h = demoHygiene();
     const eq = h.equipment.find((e) => e.id === input.equipmentId);
@@ -532,4 +533,14 @@ function seedHygiene(): DemoHygiene {
   ncs.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 
   return { seeded: true, equipment, temps, tasks, cleaning, oil, batches, labels, ncs };
+}
+
+/** recordTemperature + déclenchement de l'automatisation n8n correspondante. */
+export async function recordTemperature(input: { equipmentId: string; moment: Moment; temperatureC: number; correctiveAction?: string }, user: SessionUser) {
+  const res = await recordTemperatureImpl(input, user);
+  if (!res.compliant) {
+    const eq = (await getHygiene()).equipment.find((e) => e.id === input.equipmentId);
+    fireAutomation("haccp.alert", { kind: "temperature", equipment: eq?.name ?? input.equipmentId, temperatureC: input.temperatureC, minC: eq?.minC ?? null, maxC: eq?.maxC ?? null, moment: input.moment, correctiveAction: input.correctiveAction ?? null, recordedBy: user.fullName });
+  }
+  return res;
 }

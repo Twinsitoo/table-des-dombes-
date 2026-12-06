@@ -1,4 +1,5 @@
 import "server-only";
+import { fireAutomation } from "@/lib/automations/run";
 import { cache } from "react";
 import { isSupabaseConfigured } from "@/lib/auth/session";
 import { demoDb } from "./demo-store";
@@ -360,7 +361,7 @@ export async function createWeeklySpecial(input: WeeklySpecialInput): Promise<st
   return ws.id;
 }
 
-export async function setWeeklySpecialStatus(id: string, status: WeeklySpecial["status"]) {
+async function setWeeklySpecialStatusImpl(id: string, status: WeeklySpecial["status"]) {
   if (!isSupabaseConfigured()) {
     const ws = demoDb().carte.weeklySpecials.find((w) => w.id === id);
     if (ws) {
@@ -411,4 +412,11 @@ export async function updateRecipe(recipeId: string, lines: RecipeLineInput[], y
     })));
     if (error) throw new Error(error.message);
   }
+}
+
+/** setWeeklySpecialStatus + déclenchement de l'automatisation n8n correspondante. */
+export async function setWeeklySpecialStatus(id: string, status: WeeklySpecial["status"]) {
+  const res = await setWeeklySpecialStatusImpl(id, status);
+  if (status === "publiee") fireAutomation("specials.published", { specialId: id, publishedAt: new Date().toISOString(), menuUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/menu` });
+  return res;
 }

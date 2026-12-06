@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    { "path": "/api/cron/invoice.overdue", "schedule": "0 7 * * *" },
+    { "path": "/api/cron/report.weekly", "schedule": "0 7 * * 1" },
+    { "path": "/api/cron/customer.birthday", "schedule": "0 8 * * *" },
+    { "path": "/api/cron/reservation.reminder", "schedule": "0 9 * * *" },
+    { "path": "/api/cron/customer.reactivation", "schedule": "0 9 * * 2" },
+    { "path": "/api/cron/visit.thanks", "schedule": "0 10 * * *" },
+    { "path": "/api/cron/specials.expired", "schedule": "0 14 * * 6" },
+    { "path": "/api/cron/preorder.reminder", "schedule": "0 15 * * *" },
+    { "path": "/api/cron/stock.low", "schedule": "30 21 * * *" },
+    { "path": "/api/cron/report.service", "schedule": "30 22 * * *" }
+  ]
+}

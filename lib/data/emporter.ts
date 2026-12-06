@@ -1,4 +1,5 @@
 import "server-only";
+import { fireAutomation } from "@/lib/automations/run";
 import { isSupabaseConfigured } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/session-context";
 import { demoDb } from "./demo-store";
@@ -81,7 +82,7 @@ export interface TakeawayInput {
  * Crée une commande à emporter. Prise par l'équipe (téléphone, comptoir) : acceptée d'emblée.
  * En ligne (`user` null) : le créneau doit faire partie des créneaux proposés, statut « reçue ».
  */
-export async function createTakeawayOrder(input: TakeawayInput, lines: LineRequest[], user: SessionUser | null): Promise<string> {
+async function createTakeawayOrderImpl(input: TakeawayInput, lines: LineRequest[], user: SessionUser | null): Promise<string> {
   const cal = await getServiceCalendar();
   const at = new Date(input.pickupAt);
   if (Number.isNaN(at.getTime())) fail("Heure de retrait invalide.");
@@ -163,7 +164,7 @@ export async function markOrderPaidOnline(orderId: string, sessionId: string, pa
 
 export type TakeawayAction = "accepter" | "lancer" | "prete" | "annuler";
 
-export async function takeawayStep(orderId: string, action: TakeawayAction, user: SessionUser): Promise<void> {
+async function takeawayStepImpl(orderId: string, action: TakeawayAction, user: SessionUser): Promise<void> {
   const res = (await getOrder(orderId)) ?? fail("Commande introuvable.");
   const o = res.order;
   if (o.mode !== "emporter") fail("Ce n'est pas une commande à emporter.");
@@ -257,7 +258,7 @@ export interface PreorderInput {
   depositPaid?: boolean;
 }
 
-export async function createPreorder(input: PreorderInput, user: SessionUser | null): Promise<Preorder> {
+async function createPreorderImpl(input: PreorderInput, user: SessionUser | null): Promise<Preorder> {
   const [carte, settings] = await Promise.all([loadCarte(), getPreorderSettings()]);
   const item = kiloItems(carte).find((i) => i.id === input.menuItemId);
   const err = validatePreorder(item, input.quantityG, input.pickupDate, new Date(), settings);
@@ -463,4 +464,27 @@ export async function getPublicPreorder(id: string): Promise<Preorder | null> {
     const { data } = await db.from("preorders").select("*, menu_items(name)").eq("id", id).maybeSingle();
     return data ? mapPreorder(data) : null;
   });
+}
+
+/** createTakeawayOrder + déclenchement de l'automatisation n8n correspondante. */
+export async function createTakeawayOrder(input: TakeawayInput, lines: LineRequest[], user: SessionUser | null): Promise<string> {
+  const id = await createTakeawayOrderImpl(input, lines, user);
+  fireAutomation("takeaway.created", { orderId: id, customer: input.guestName, phone: input.guestPhone ?? null, email: input.guestEmail ?? null, pickupAt: input.pickupAt, channel: input.channel, lines: lines.length });
+  return id;
+}
+
+/** takeawayStep + déclenchement de l'automatisation n8n correspondante. */
+export async function takeawayStep(orderId: string, action: TakeawayAction, user: SessionUser): Promise<void> {
+  await takeawayStepImpl(orderId, action, user);
+  if (action === "prete") {
+    const o = (await getOrder(orderId))?.order;
+    if (o) fireAutomation("takeaway.ready", { orderId, number: o.number, customer: o.guestName ?? null, phone: o.guestPhone ?? null });
+  }
+}
+
+/** createPreorder + déclenchement de l'automatisation n8n correspondante. */
+export async function createPreorder(input: PreorderInput, user: SessionUser | null): Promise<Preorder> {
+  const p = await createPreorderImpl(input, user);
+  fireAutomation("preorder.created", { preorderId: p.id, customer: p.guestName, phone: p.guestPhone ?? null, email: p.guestEmail ?? null, item: p.itemName, quantityG: p.quantityG, totalCents: p.totalCents, pickupDate: p.pickupDate, pickupSlot: p.pickupSlot ?? null, depositCents: p.depositCents });
+  return p;
 }

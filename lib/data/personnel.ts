@@ -1,4 +1,5 @@
 import "server-only";
+import { fireAutomation } from "@/lib/automations/run";
 import { isSupabaseConfigured } from "@/lib/auth/session";
 import type { SessionUser } from "@/lib/auth/session-context";
 import { demoDb } from "./demo-store";
@@ -173,7 +174,7 @@ export async function copyPreviousWeek(monday: string, user: SessionUser) {
 }
 
 /** Publie la semaine : les créneaux passent « publiés » (automatisation : envoi du planning à chacun). */
-export async function publishWeek(monday: string) {
+async function publishWeekImpl(monday: string) {
   const end = addDays(monday, 6);
   if (!isSupabaseConfigured()) {
     let n = 0;
@@ -428,4 +429,11 @@ export async function demoPins(): Promise<{ name: string; pin: string }[]> {
   if (isSupabaseConfigured()) return [];
   const p = demoPersonnel();
   return p.employees.map((e) => ({ name: `${e.firstName} ${e.lastName}`, pin: p.pins[e.id] ?? "" }));
+}
+
+/** publishWeek + déclenchement de l'automatisation n8n correspondante. */
+export async function publishWeek(monday: string) {
+  const res = await publishWeekImpl(monday);
+  fireAutomation("schedule.published", { week: monday, publishedAt: new Date().toISOString(), planningUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/personnel?onglet=planning` });
+  return res;
 }
